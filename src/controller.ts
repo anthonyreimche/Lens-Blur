@@ -52,6 +52,9 @@ export function sourceKeyOf(photo: PhotoRecord): string {
   return `${photo.copyOf ?? photo.id}|${photo.relPath}|${photo.fileSize}|${photo.rotation ?? 0}`;
 }
 
+const signatureOf = (method: DepthMethod, sourceKey: string, strokes: readonly DepthStroke[]): string =>
+  `${method}|${sourceKey}|${JSON.stringify(strokes)}`;
+
 const KEPT_IN_MEMORY = 6;
 
 const NO_DEPTH_YET = "Lens Blur has no depth for this photo yet: open it in Develop to estimate it.";
@@ -186,6 +189,26 @@ export class LensBlurController {
     return depthTexture(applyStrokes(base, readStrokes(bag?.[PARAM.refine])));
   };
 
+  /** Photo `photoId`'s depth as its blur draws it (its own method, strokes
+   *  laid over), for the Depth Range mask; null while it has none. Never
+   *  estimates for a photo that isn't open. */
+  async depthOf(photoId: string): Promise<DepthMap | null> {
+    const photo = this.host.photo(photoId);
+    if (!photo) return null;
+    const open = photoId === this.host.openPhotoId();
+    const bag = open ? this.host.openBag() : await this.host.savedBag(photoId);
+    const method = methodOf(bag);
+    if (!method) return null;
+    const strokes = readStrokes(bag?.[PARAM.refine]);
+    const shown = this.shown;
+    if (open && shown?.photoId === photoId && shown.sig === signatureOf(method, sourceKeyOf(photo), strokes)) return shown.map;
+    try {
+      return applyStrokes(await this.base(photo, method, open ? this.host.sourcePixels() : null), strokes);
+    } catch {
+      return null;
+    }
+  }
+
   /** Sets the open photo's depth texture from its edit, when that changed:
    *  call it on every change of the open photo or its edit. One sync runs at
    *  a time; changes meanwhile run one more. */
@@ -229,7 +252,7 @@ export class LensBlurController {
     }
     const strokes = readStrokes(bag[PARAM.refine]);
     const sourceKey = sourceKeyOf(photo);
-    const sig = `${method}|${sourceKey}|${JSON.stringify(strokes)}`;
+    const sig = signatureOf(method, sourceKey, strokes);
     if (this.shown?.sig === sig) return;
     const base = await this.base(photo, method, this.host.sourcePixels());
     if (this.host.openPhotoId() !== photo.id) return;
@@ -257,10 +280,11 @@ export class LensBlurController {
 
   /** Makes the open photo's depth by `method` and records the method in its
    *  edit, as one undo step. A photo without a blur yet gets the starting
-   *  amount, focused on what lies at the middle of the frame. When another
+   *  amount, focused on what lies at the middle of the frame, unless
+   *  `startBlur` is false (the depth is wanted for a mask). When another
    *  photo is open by the time the depth is made, it is kept for the photo it
    *  was made for and nothing is written. */
-  async estimateOpen(method: DepthMethod): Promise<void> {
+  async estimateOpen(method: DepthMethod, { startBlur = true }: { startBlur?: boolean } = {}): Promise<void> {
     const photo = this.openPhoto();
     const pixels = this.host.sourcePixels();
     if (!pixels) throw new Error("The photo is still loading: try again in a moment.");
@@ -268,7 +292,7 @@ export class LensBlurController {
     if (this.host.openPhotoId() !== photo.id) return;
     const bag = this.host.openBag();
     const patch: Record<string, unknown> = { [PARAM.method]: method };
-    if (readParams(bag).amount === 0) {
+    if (startBlur && readParams(bag).amount === 0) {
       const band = autoBand(applyStrokes(base, readStrokes(bag[PARAM.refine])));
       Object.assign(patch, { [PARAM.amount]: START_AMOUNT, [PARAM.near]: band.near, [PARAM.far]: band.far });
     }

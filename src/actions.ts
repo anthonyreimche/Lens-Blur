@@ -43,8 +43,9 @@ export async function checkModel(): Promise<void> {
 }
 
 /** Estimates the open photo's depth by `method`, downloading the model first
- *  when it isn't kept yet (the person's click is their consent). */
-export async function estimate(method: DepthMethod): Promise<void> {
+ *  when it isn't kept yet (the person's click is their consent). From the
+ *  Depth Range mask, `startBlur` false leaves the blur off. */
+export async function estimate(method: DepthMethod, opts: { startBlur?: boolean } = {}): Promise<void> {
   const state = ui();
   if (state.getState().busy) return;
   state.setState({ error: null });
@@ -55,7 +56,7 @@ export async function estimate(method: DepthMethod): Promise<void> {
       state.setState({ hasModel: true });
     }
     state.setState({ busy: "estimate" });
-    await controller().estimateOpen(method);
+    await controller().estimateOpen(method, opts);
   } catch (e) {
     state.setState({ error: message(e) });
   } finally {

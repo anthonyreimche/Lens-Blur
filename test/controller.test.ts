@@ -301,3 +301,53 @@ describe("syncing the open photo", () => {
     expect(r.textures.has(A.id)).toBe(true);
   });
 });
+
+describe("a photo's depth, for the Depth Range mask", () => {
+  const mid = (m: { width: number; height: number; data: Float32Array }) => m.data[Math.floor(m.height / 2) * m.width + Math.floor(m.width / 2)];
+
+  it("is none for a photo without a depth of its own, open or not", async () => {
+    const r = rig({ saved: { [B.id]: { [PARAM.amount]: 40 } } });
+    expect(await r.controller.depthOf(A.id)).toBeNull();
+    expect(await r.controller.depthOf(B.id)).toBeNull();
+    expect(await r.controller.depthOf("no-such-photo")).toBeNull();
+  });
+
+  it("is the open photo's depth with its strokes laid over, as the blur draws it", async () => {
+    const r = rig({ model: true });
+    r.setBag(A.id, { [PARAM.method]: "model" });
+    const plain = mid((await r.controller.depthOf(A.id))!);
+    r.setBag(A.id, { [PARAM.refine]: [STROKE] });
+    const painted = mid((await r.controller.depthOf(A.id))!);
+    expect(plain).toBeCloseTo(0.3, 4);
+    expect(painted).toBeGreaterThan(plain);
+    expect(r.estimates).toHaveLength(1);
+  });
+
+  it("is another photo's kept depth with its saved strokes, never estimated", async () => {
+    const r = rig({ saved: { [B.id]: { [PARAM.method]: "model", [PARAM.refine]: [STROKE] } }, data: { [B.id]: encodeDepth(FLAT(0.5), sourceKeyOf(B)) } });
+    expect(mid((await r.controller.depthOf(B.id))!)).toBeGreaterThan(0.5);
+    expect(r.estimates).toHaveLength(0);
+  });
+
+  it("is none, without an error, for another photo whose depth was never kept", async () => {
+    const r = rig({ model: true, saved: { [B.id]: { [PARAM.method]: "model" } } });
+    expect(await r.controller.depthOf(B.id)).toBeNull();
+    expect(r.estimates).toHaveLength(0);
+  });
+
+  it("is none while the open photo's pixels are still loading", async () => {
+    const r = rig();
+    r.host.sourcePixels = () => null;
+    r.setBag(A.id, { [PARAM.method]: "simple" });
+    expect(await r.controller.depthOf(A.id)).toBeNull();
+  });
+});
+
+describe("estimating a depth for a mask only", () => {
+  it("records the method and leaves the blur off", async () => {
+    const r = rig();
+    await r.controller.estimateOpen("simple", { startBlur: false });
+    expect(r.log).toEqual([`set 0b ${PARAM.method}`, "commit 0b Lens Blur depth"]);
+    expect(r.bag()[PARAM.amount]).toBeUndefined();
+  });
+});

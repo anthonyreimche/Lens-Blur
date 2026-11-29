@@ -137,7 +137,8 @@ export function shapeWeight(shape: number, u: readonly [number, number], at: rea
   return w / Math.max(0.05, lensShare(Math.hypot(o[0], o[1])));
 }
 
-const round4 = (v: number): number => Math.round(v * 1e4) / 1e4;
+/** `v` to four places, as depths are kept in the edit. */
+export const round4 = (v: number): number => Math.round(v * 1e4) / 1e4;
 
 /** A focal range `width` wide centred on `d`, moved inside 0 to 1. */
 export function bandAround(d: number, width: number): Band {

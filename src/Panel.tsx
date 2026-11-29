@@ -9,7 +9,7 @@ import type { LensBlurController } from "./controller";
 import { DepthStrip, HISTOGRAM_BINS } from "./DepthStrip";
 import { DEFAULTS, PARAM, RANGES, SHAPES, methodOf, readParams, type Shape } from "./params";
 import { React, api } from "./rt";
-import { ui, type Tool } from "./store";
+import { busyText, ui, type Tool } from "./store";
 import { readStrokes } from "./depth/strokes";
 
 const TITLE = "Lens Blur";
@@ -75,7 +75,7 @@ export function LensBlurPanel() {
 
   const set = (key: keyof typeof PARAM, value: number) => scope.setParams({ [PARAM[key]]: value });
   const toggleTool = (t: Tool) => setTool(tool === t ? "none" : t);
-  const busyLabel = state.busy === "download" ? "Downloading the depth model" : state.busy === "estimate" ? "Estimating depth" : null;
+  const busyLabel = busyText(state.busy);
 
   const status = (
     <>

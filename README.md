@@ -55,6 +55,22 @@ Open a photo in Develop and find the **Lens Blur** panel.
 - The menu beside it says how the depth was made, and switches between the
   estimate and the simple depth.
 
+### Depth Range masks
+
+Lens Blur also adds a **Depth Range** component to Masking, for adjusting
+only what lies at some distances: brighten the subject, cool the background,
+or grade the foreground on its own. In a mask, add **Depth Range**, then
+click the photo to centre the range on what you clicked (Shift-click to widen
+it to take in another depth), and set it with the sliders:
+
+- **Far** and **Near**: the farthest and nearest depths the mask takes in.
+- **Far Falloff** and **Near Falloff**: how gradually it fades beyond each.
+
+It uses the same depth the blur does, Nearer and Further strokes included, so
+a correction painted for one helps the other, and the blur doesn't need to be
+on. A photo without a depth yet offers **Estimate depth** in the mask, which
+leaves the blur off.
+
 Everything is part of the photo's edit: it undoes and exports exactly as you
 see it. Presets leave it out unless you choose to include it, since a focal
 range belongs to one photo. Pasting or syncing the settings onto another photo

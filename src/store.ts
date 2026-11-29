@@ -52,3 +52,8 @@ export function ui(): UseBoundStore<StoreApi<UiState>> {
 export function resetUi(): void {
   made = null;
 }
+
+/** What a busy state is doing, in words, or null when nothing runs. */
+export function busyText(busy: UiState["busy"]): string | null {
+  return busy === "download" ? "Downloading the depth model" : busy === "estimate" ? "Estimating depth" : null;
+}

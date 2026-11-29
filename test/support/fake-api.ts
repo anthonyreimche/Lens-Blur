@@ -12,6 +12,7 @@ import { create } from "zustand";
 import type {
   BroadcastMessage,
   CanvasTool,
+  MaskComponentKindContribution,
   PanelContribution,
   ParamScope,
   ProcessingStageContribution,
@@ -66,6 +67,10 @@ export interface Rig {
   dropped: string[];
   /** Sends a message as another part of the app broadcasts it. */
   broadcast(message: BroadcastMessage): void;
+  /** Mask component kinds registered, by name. */
+  maskKinds: Map<string, MaskComponentKindContribution>;
+  /** Kinds whose coverage was refreshed, by name, in order. */
+  refreshed: string[];
   /** The canvas tool held now, if any. */
   tool(): CanvasTool | null;
   viewValues(): Record<string, unknown> | null;
@@ -84,6 +89,8 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
   const textures = new Map<string, StageTextureData>();
   const dropped: string[] = [];
   const listeners = new Set<(m: BroadcastMessage) => void>();
+  const maskKinds = new Map<string, MaskComponentKindContribution>();
+  const refreshed: string[] = [];
   const defaults = new Map<string, unknown>();
   const develop = create<{
     photoId: string | null;
@@ -212,6 +219,9 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
       getPhotoData: async () => null,
       putPhotoData: () => undefined,
       useDevelopOverlay: () => overlay,
+      registerMaskComponentKind: (kind: MaskComponentKindContribution) => void maskKinds.set(kind.name, kind),
+      unregisterMaskComponentKind: (name: string) => void maskKinds.delete(name),
+      refreshMaskCoverage: (name: string) => void refreshed.push(name),
       brush: { defaults: BRUSH_DEFAULTS, actions: Object.keys(BRUSH_STEPS), step: stepBrush },
       BrushCursor,
       framePoint: (el: Element, clientX: number, clientY: number) => {
@@ -236,6 +246,8 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
     commits,
     textures,
     dropped,
+    maskKinds,
+    refreshed,
     broadcast: (m) => {
       for (const l of [...listeners]) l(m);
     },

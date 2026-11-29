@@ -4,10 +4,13 @@
 // (Depth Anything V2 Small, run in the window on WebAssembly, or a simple
 // top-to-bottom depth), refined by hand, and handed to a GPU stage that
 // blurs what lies outside the focal range as a lens would. Registers the
-// stage (stage.ts), the depth provider (controller.ts) and the Develop panel.
+// stage (stage.ts), the depth provider (controller.ts), the Develop panel and
+// the Depth Range mask component (depth-mask.ts).
 
 import { attach, checkModel, detach, setShowDepth, setTool } from "./actions";
 import { LensBlurController, type ControllerHost } from "./controller";
+import { depthRangeKind } from "./depth-mask";
+import { DEPTH_KIND } from "./depth-range";
 import { indexedDbStore } from "./depth/store";
 import { LensOverlay } from "./Overlay";
 import { LensBlurPanel } from "./Panel";
@@ -77,6 +80,7 @@ export function activate(host: SafelightAPI): void {
     modules: ["develop"],
     onReset: reset,
   });
+  host.develop.registerMaskComponentKind(depthRangeKind(running));
   void checkModel().catch(() => undefined);
   for (const stop of stopWatching) stop();
   const c = running;
@@ -96,6 +100,8 @@ export function activate(host: SafelightAPI): void {
     c.onError((error) => ui().setState({ error })),
     // A depth made (or let go of, for another photo) settles what was reported before it.
     c.onChange(() => ui().setState({ error: null })),
+    // Depth Range masks draw from the open photo's depth.
+    c.onChange(() => host.develop.refreshMaskCoverage(DEPTH_KIND)),
   ];
   sync();
 }
@@ -108,6 +114,7 @@ export function deactivate(): void {
   setShowDepth(false);
   running?.dispose();
   running = null;
+  api?.develop.unregisterMaskComponentKind(DEPTH_KIND);
   detach();
   resetUi();
 }
