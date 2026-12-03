@@ -10,6 +10,9 @@ import { React, api } from "./rt";
 const BINS = 64;
 const HEIGHT = 40;
 const GRAB = 0.03;
+/** The keys the strip handles itself, kept from the app's shortcuts (core's
+ *  bare arrows step to the next photo) while it has focus. */
+const OWN_KEYS = "ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight";
 
 type Drag = { kind: "near" | "far" | "move"; from: number; start: Band };
 
@@ -84,6 +87,7 @@ export function DepthStrip(props: { histogram: number[] | null; band: Band; onCh
       aria-valuemax={100}
       aria-valuenow={Math.round(100 * left)}
       tabIndex={0}
+      data-own-keys={OWN_KEYS}
       title="The photo's depths, nearest on the left. The lit range stays sharp: drag its edges to widen or narrow it, drag it to move it, or click elsewhere to focus there. The arrow keys move it too."
       onKeyDown={key}
       onPointerDown={down}

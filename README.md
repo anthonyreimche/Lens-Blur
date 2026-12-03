@@ -47,7 +47,7 @@ Open a photo in Develop and find the **Lens Blur** panel.
 - **Refine depth**: when the estimate gets something wrong (a gap between
   branches, a hand that reads as the background), paint over it with
   **Nearer** or **Further**. Each stroke moves the depth under the brush by
-  up to a quarter of the way from far to near, set by **Strength**; paint
+  up to a quarter of the way from far to near, set by **Opacity**; paint
   again to move it further. **Size** and **Feather** set the brush. **Clear**
   removes every stroke.
 - **Show depth** paints the depth over the photo: warm is near, blue is far,
@@ -183,4 +183,5 @@ npm run check       # typecheck, build, unit tests
 npm run test:gpu    # the stage on Safelight's renderer, in a SafeLight checkout
 ```
 
-It needs Safelight 3.2.7, whose stage passes can sample a stage texture.
+It needs Safelight 3.2.9, whose stage reads its whole result texel, alpha
+included, as `stageResult4`, and whose sliders and toggles take a tooltip.

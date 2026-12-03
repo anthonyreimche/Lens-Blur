@@ -390,17 +390,14 @@ vec3 lbDepthColour(float d, float nearD, float farD) {
 }
 `;
 
-/** The inline block, reading the gather's alpha through the result sampler
- *  `result` (the host's name for it, stage.ts). */
-export function inlineGlsl(result: string): string {
-  return `
+/** The inline block, blending in the gather by its alpha (the host's
+ *  `stageResult4`). */
+export const INLINE_GLSL = `
 float lbRaw = texture(depth, srcUv).r;
 bool lbOk = texelFetch(depth, ivec2(0), 0).r > 0.25 && lbRaw > 0.25;
 if (view > 0.5 && lbOk) {
   lin = lbDepthColour(clamp(2.0 * lbRaw - 1.0, 0.0, 1.0), near, far);
 } else if (amount >= 0.5 && lbOk) {
-  vec4 lbOut = texture(${result}, srcUv);
-  lin = mix(lin, lbOut.rgb, clamp(lbOut.a, 0.0, 1.0));
+  lin = mix(lin, stageResult4.rgb, clamp(stageResult4.a, 0.0, 1.0));
 }
 `;
-}

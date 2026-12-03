@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { DEPTH_KIND } from "../src/depth-range";
 import { activate, deactivate } from "../src/index";
 import { PARAM } from "../src/params";
+import { ui } from "../src/store";
 import type { MaskComponentKindContribution, MaskCoverageBitmap } from "../src/safelight";
 import { fakeApi, PHOTO_ID, type Rig } from "./support/fake-api";
 
@@ -92,5 +93,23 @@ describe("the Depth Range controls", () => {
       ["Far Falloff", 10],
       ["Near Falloff", 30],
     ]);
+  });
+
+  it("set the estimate's error in the kit's small secondary text", () => {
+    const { kind } = start();
+    showControls(kind, kind.create());
+    act(() => ui().setState({ error: "The depth model could not be read." }));
+    const el = screen.getByText("The depth model could not be read.");
+    expect(el.getAttribute("data-text-tone")).toBe("secondary");
+    expect(el.getAttribute("data-text-size")).toBe("sm");
+  });
+
+  it("give each range slider its own tooltip", () => {
+    const { rig, kind } = start(WITH_DEPTH);
+    const { container } = showControls(kind, kind.create());
+    const sliders = rig.sliders(container);
+    expect(sliders).toHaveLength(4);
+    for (const s of sliders) expect(s.title).toBeTruthy();
+    for (const el of container.querySelectorAll("[data-slider]")) expect(el.parentElement?.getAttribute("title")).toBeNull();
   });
 });

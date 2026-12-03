@@ -147,7 +147,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
   function Slider(props: SliderProps) {
     const id = React.useRef(nextSlider++).current;
     sliderProps.set(id, props);
-    return React.createElement("div", { "data-slider": id }, `${props.label} ${props.value}`);
+    return React.createElement("div", { "data-slider": id, title: props.title }, `${props.label} ${props.value}`);
   }
 
   const passThrough = (tag: string) =>
@@ -188,7 +188,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
       Field: ({ label, children }: Props) => React.createElement("label", null, label as React.ReactNode, children),
       ProgressBar: () => React.createElement("progress"),
       Row: ({ children }: Props) => React.createElement("div", null, children),
-      Stack: ({ children }: Props) => React.createElement("div", null, children),
+      Stack: ({ children, style }: Props & { style?: React.CSSProperties }) => React.createElement("div", { style }, children),
       Section: ({ title, right, children }: Props) =>
         React.createElement("section", null, React.createElement("h3", null, title as React.ReactNode), right as React.ReactNode, children),
       Select: ({ value, onChange, options, ariaLabel, title, disabled }: Props & { onChange: (v: string) => void; options: { value: string; label: string }[] }) =>
@@ -197,8 +197,10 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
           { value, "aria-label": ariaLabel, title, disabled, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => onChange(e.target.value) },
           options.map((o) => React.createElement("option", { key: o.value, value: o.value }, o.label)),
         ),
-      Toggle: ({ checked, onChange, label }: Props & { checked: boolean; onChange: (v: boolean) => void }) =>
-        React.createElement("label", null, label as React.ReactNode, React.createElement("input", { type: "checkbox", checked, onChange: () => onChange(!checked) })),
+      Toggle: ({ checked, onChange, label, title }: Props & { checked: boolean; onChange: (v: boolean) => void }) =>
+        React.createElement("label", { title }, label as React.ReactNode, React.createElement("input", { type: "checkbox", checked, onChange: () => onChange(!checked) })),
+      Text: ({ children, tone, size }: Props & { tone?: string; size?: string }) =>
+        React.createElement("span", { "data-text-tone": tone ?? "primary", "data-text-size": size ?? "sm" }, children),
       tokens: {
         surface1: "var(--color-surface-1)",
         borderSubtle: "var(--color-border-subtle)",

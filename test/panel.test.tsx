@@ -3,7 +3,7 @@ import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { activate, deactivate, PANEL_ID } from "../src/index";
 import { PARAM, SHAPES, STAGE_ID } from "../src/params";
-import { ui } from "../src/store";
+import { BRUSH_START_OPACITY, ui } from "../src/store";
 import { fakeApi, PHOTO_ID, type Rig } from "./support/fake-api";
 
 function start(initial: Record<string, unknown> = {}): Rig {
@@ -89,13 +89,41 @@ describe("before the photo has a depth", () => {
   });
 });
 
+describe("the panel's notes", () => {
+  it("set the busy and error text in the kit's small secondary text", () => {
+    const rig = start();
+    show(rig);
+    act(() => ui().setState({ busy: "estimate", error: "The depth model could not be read." }));
+    for (const text of ["Estimating depth", "The depth model could not be read."]) {
+      const el = screen.getByText(text);
+      expect(el.getAttribute("data-text-tone")).toBe("secondary");
+      expect(el.getAttribute("data-text-size")).toBe("sm");
+    }
+  });
+});
+
 describe("with a depth", () => {
   it("shows the blur's controls, each with a tooltip", () => {
     const rig = start(WITH_DEPTH);
     const { container } = show(rig);
     expect(rig.sliders(container).map((s) => s.label)).toEqual(["Blur amount", "Boost"]);
-    for (const el of container.querySelectorAll("[data-slider]")) expect(el.parentElement?.getAttribute("title")).toBeTruthy();
+    for (const s of rig.sliders(container)) expect(s.title).toBeTruthy();
+    for (const el of container.querySelectorAll("[data-slider]")) expect(el.parentElement?.getAttribute("title")).toBeNull();
     expect(screen.getByRole("slider", { name: "Focal range" }).getAttribute("title")).toMatch(/nearest on the left/);
+  });
+
+  it("puts the depth method's tooltip on its select", () => {
+    const rig = start(WITH_DEPTH);
+    show(rig);
+    expect(screen.getByLabelText("Depth").getAttribute("title")).toMatch(/How the depth was made/);
+  });
+
+  it("puts the depth view's tooltip on its toggle", () => {
+    const rig = start(WITH_DEPTH);
+    show(rig);
+    const toggle = screen.getByText("Show depth").closest("label");
+    expect(toggle?.getAttribute("title")).toBeTruthy();
+    expect(toggle?.parentElement?.getAttribute("title")).toBeNull();
   });
 
   it("writes a drag live and makes its release one step", () => {
@@ -132,7 +160,8 @@ describe("with a depth", () => {
     const rig = start(WITH_DEPTH);
     const { container } = show(rig);
     fireEvent.click(screen.getByText("Nearer"));
-    expect(rig.sliders(container).map((s) => s.label)).toEqual(["Blur amount", "Boost", "Size", "Feather", "Strength"]);
+    expect(rig.sliders(container).map((s) => s.label)).toEqual(["Blur amount", "Boost", "Size", "Feather", "Opacity"]);
+    expect(rig.sliders(container)[4].defaultValue).toBe(Math.round(BRUSH_START_OPACITY * 100));
     expect(screen.queryByText("Clear")).toBeNull();
   });
 
@@ -159,6 +188,43 @@ describe("with a depth", () => {
     expect(rig.params()[PARAM.near]).toBeCloseTo(0.59, 6);
     expect(rig.params()[PARAM.far]).toBeCloseTo(0.49, 6);
     expect(rig.commits).toEqual(["Lens Blur: Focal range"]);
+  });
+
+  it("keeps the arrow keys from core's photo stepping while the strip has focus", () => {
+    const rig = start(WITH_DEPTH);
+    show(rig);
+    const owned = screen.getByRole("slider", { name: "Focal range" }).getAttribute("data-own-keys")?.split(" ") ?? [];
+    expect(owned).toEqual(expect.arrayContaining(["ArrowLeft", "ArrowRight", "Shift+ArrowLeft", "Shift+ArrowRight"]));
+  });
+
+  it("snaps a typed amount and boost to the step and keeps them in range", () => {
+    const rig = start(WITH_DEPTH);
+    const { container } = show(rig);
+    const [amount, boost] = rig.sliders(container);
+    act(() => amount.onChange(37.6));
+    expect(rig.params()[PARAM.amount]).toBe(38);
+    act(() => amount.onChange(500));
+    expect(rig.params()[PARAM.amount]).toBe(100);
+    act(() => boost.onChange(-50));
+    expect(rig.params()[PARAM.boost]).toBe(0);
+    act(() => boost.onChange(999));
+    expect(rig.params()[PARAM.boost]).toBe(100);
+  });
+
+  it("shows an off-step amount and boost from the bag on the step", () => {
+    const rig = start({ ...WITH_DEPTH, [PARAM.amount]: 37.6, [PARAM.boost]: 12.4 });
+    const { container } = show(rig);
+    expect(rig.sliders(container).map((s) => s.value)).toEqual([38, 12]);
+  });
+
+  it("insets its body as core's panels do", () => {
+    const { container } = show(start(WITH_DEPTH));
+    expect((container.firstElementChild as HTMLElement).style.padding).toBe("12px");
+  });
+
+  it("insets the first-run body as core's panels do", () => {
+    const { container } = show(start());
+    expect((container.firstElementChild as HTMLElement).style.padding).toBe("12px");
   });
 
   it("moves the focal range with the depth strip and commits on release", () => {

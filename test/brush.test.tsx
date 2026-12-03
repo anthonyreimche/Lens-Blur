@@ -48,7 +48,7 @@ describe("the refine brush", () => {
     expect(ui().getState().brushSize).toBeCloseTo(BRUSH_DEFAULTS.size + 0.01, 6);
     act(() => void tool.onAction?.("brush.featherUp"));
     expect(ui().getState().brushFeather).toBeCloseTo(BRUSH_DEFAULTS.feather + 0.05, 6);
-    // Strength is how much a stroke lays down: the opacity keys step it.
+    // Opacity is how much a stroke lays down: the opacity keys step it.
     act(() => void tool.onAction?.("brush.opacityUp"));
     expect(ui().getState().brushAmount).toBeCloseTo(0.6, 6);
     // It has no flow, so the flow keys are left to core.
@@ -71,6 +71,14 @@ describe("the refine brush", () => {
     const feather = rig.sliders(document.body).find((s) => s.label === "Feather");
     expect(size).toMatchObject({ min: 1, max: 50, step: 1, defaultValue: 8, value: 8 });
     expect(feather).toMatchObject({ min: 0, max: 100, step: 1, defaultValue: 50, value: 50 });
+  });
+
+  it("gives each brush slider its own tooltip", () => {
+    const rig = start();
+    fireEvent.click(screen.getByText("Nearer"));
+    const brush = rig.sliders(document.body).filter((s) => ["Size", "Feather", "Opacity"].includes(s.label));
+    expect(brush.map((s) => s.label)).toEqual(["Size", "Feather", "Opacity"]);
+    for (const s of brush) expect(s.title).toBeTruthy();
   });
 
   it("shows the official ring at the pointer, and at the centre while its size is dragged", () => {

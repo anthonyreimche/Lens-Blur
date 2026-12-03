@@ -6,17 +6,9 @@
 // amount is at least 0.5 (their draw counts are read from it); the depth view
 // needs none of them.
 
-import { INLINE_HELPERS, MAX_LEVELS, PASSES, inlineGlsl } from "./glsl";
+import { INLINE_GLSL, INLINE_HELPERS, MAX_LEVELS, PASSES } from "./glsl";
 import { DEFAULTS, DEPTH_KEY, RANGES, SHAPES, STAGE_ID, type UniformKey } from "./params";
 import type { ProcessingStageContribution, UniformDeclaration } from "./safelight";
-
-/** The host's name for a stage's prepass result sampler: `u_` and the first
- *  four base-36 digits of the stage id's hash (core's shader-compiler.ts). */
-export function resultSampler(stageId: string): string {
-  let h = 0;
-  for (let i = 0; i < stageId.length; i++) h = ((h << 5) - h + stageId.charCodeAt(i)) | 0;
-  return `u_${(h >>> 0).toString(36).slice(0, 4)}_stageResult`;
-}
 
 const UNIFORMS: Record<UniformKey, UniformDeclaration> = {
   amount: { key: "amount", glslType: "float", default: DEFAULTS.amount, range: RANGES.amount, label: "Blur amount" },
@@ -39,7 +31,7 @@ export function lensBlurStage(): ProcessingStageContribution {
     priority: 30,
     reads: "current",
     space: { encoding: "linear", primaries: "rec709" },
-    glsl: inlineGlsl(resultSampler(STAGE_ID)),
+    glsl: INLINE_GLSL,
     helpers: INLINE_HELPERS,
     uniforms: Object.values(UNIFORMS),
     textures: [{ key: DEPTH_KEY, kind: "dynamic", perPhoto: true }],

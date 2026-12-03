@@ -3,7 +3,6 @@
 // luminance range's four sliders, in depth's words, or the estimate when the
 // photo has no depth yet.
 
-import type { ReactNode } from "react";
 import { estimate } from "./actions";
 import { DEPTH_RANGE_DEFAULTS, normaliseDepthRange, type DepthRangeValues } from "./depth-range";
 import { methodOf } from "./params";
@@ -22,13 +21,9 @@ const TIPS = {
 
 const pct = (v: number) => Math.round(v * 100);
 
-function Tip(props: { title: string; children: ReactNode }) {
-  return <div title={props.title}>{props.children}</div>;
-}
-
 export function DepthRangeControls({ values, setValues, commit }: MaskComponentControlsProps) {
   const { Slider } = api.components;
-  const { Button, ProgressBar, Stack, tokens } = api.ui;
+  const { Button, ProgressBar, Stack, Text } = api.ui;
   const method = api.stores.useDevelopStore((s) => methodOf(s.paramBag));
   const state = ui()();
 
@@ -40,7 +35,7 @@ export function DepthRangeControls({ values, setValues, commit }: MaskComponentC
           Estimate depth
         </Button>
         {busy && <ProgressBar indeterminate />}
-        {state.error && <span style={{ color: tokens.textSecondary, fontSize: 11 }}>{state.error}</span>}
+        {state.error && <Text tone="secondary">{state.error}</Text>}
       </Stack>
     );
   }
@@ -50,18 +45,10 @@ export function DepthRangeControls({ values, setValues, commit }: MaskComponentC
   const done = () => commit("Depth Range");
   return (
     <Stack gap={2}>
-      <Tip title={TIPS.far}>
-        <Slider label="Far" value={pct(range.far)} min={0} max={100} step={1} defaultValue={pct(DEPTH_RANGE_DEFAULTS.far)} onChange={(v) => set({ far: Math.min(v / 100, range.near) })} onCommit={done} />
-      </Tip>
-      <Tip title={TIPS.near}>
-        <Slider label="Near" value={pct(range.near)} min={0} max={100} step={1} defaultValue={pct(DEPTH_RANGE_DEFAULTS.near)} onChange={(v) => set({ near: Math.max(v / 100, range.far) })} onCommit={done} />
-      </Tip>
-      <Tip title={TIPS.farFalloff}>
-        <Slider label="Far Falloff" value={pct(range.farFalloff)} min={0} max={100} step={1} defaultValue={pct(DEPTH_RANGE_DEFAULTS.farFalloff)} onChange={(v) => set({ farFalloff: v / 100 })} onCommit={done} />
-      </Tip>
-      <Tip title={TIPS.nearFalloff}>
-        <Slider label="Near Falloff" value={pct(range.nearFalloff)} min={0} max={100} step={1} defaultValue={pct(DEPTH_RANGE_DEFAULTS.nearFalloff)} onChange={(v) => set({ nearFalloff: v / 100 })} onCommit={done} />
-      </Tip>
+      <Slider label="Far" title={TIPS.far} value={pct(range.far)} min={0} max={100} step={1} defaultValue={pct(DEPTH_RANGE_DEFAULTS.far)} onChange={(v) => set({ far: Math.min(v / 100, range.near) })} onCommit={done} />
+      <Slider label="Near" title={TIPS.near} value={pct(range.near)} min={0} max={100} step={1} defaultValue={pct(DEPTH_RANGE_DEFAULTS.near)} onChange={(v) => set({ near: Math.max(v / 100, range.far) })} onCommit={done} />
+      <Slider label="Far Falloff" title={TIPS.farFalloff} value={pct(range.farFalloff)} min={0} max={100} step={1} defaultValue={pct(DEPTH_RANGE_DEFAULTS.farFalloff)} onChange={(v) => set({ farFalloff: v / 100 })} onCommit={done} />
+      <Slider label="Near Falloff" title={TIPS.nearFalloff} value={pct(range.nearFalloff)} min={0} max={100} step={1} defaultValue={pct(DEPTH_RANGE_DEFAULTS.nearFalloff)} onChange={(v) => set({ nearFalloff: v / 100 })} onCommit={done} />
     </Stack>
   );
 }

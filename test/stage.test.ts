@@ -3,9 +3,9 @@
 // decimals on every float constant written out from the model.
 
 import { describe, expect, it } from "vitest";
-import { INLINE_HELPERS, MAX_LEVELS, PASSES, PASS_HELPERS, TAPS, inlineGlsl } from "../src/glsl";
+import { INLINE_GLSL, INLINE_HELPERS, MAX_LEVELS, PASSES, PASS_HELPERS, TAPS } from "../src/glsl";
 import { DEPTH_KEY, STAGE_ID, UNIFORM_KEYS } from "../src/params";
-import { lensBlurStage, resultSampler } from "../src/stage";
+import { lensBlurStage } from "../src/stage";
 import { fetchBudget, inlineFetches } from "./support/fetch-budget";
 
 const stage = lensBlurStage();
@@ -44,9 +44,9 @@ describe("the stage", () => {
     expect(stage.passes?.[1].uniforms ?? []).toEqual([]);
   });
 
-  it("names the host's result sampler for the stage", () => {
-    expect(resultSampler(STAGE_ID)).toMatch(/^u_[0-9a-z]{1,4}_stageResult$/);
-    expect(stage.glsl).toContain(resultSampler(STAGE_ID));
+  it("reads the gather's alpha through the host's whole result texel, not a sampler name of its own", () => {
+    expect(stage.glsl).toMatch(/\bstageResult4\.a\b/);
+    expect(stage.glsl).not.toMatch(/u_\w+_stageResult|stageResultSampler/);
   });
 });
 
@@ -57,8 +57,8 @@ describe("the GLSL", () => {
     expect(Math.max(...budgets)).toBeLessThanOrEqual(41);
   });
 
-  it("reads three fetches inline", () => {
-    expect(inlineFetches(inlineGlsl("u_x_stageResult"), INLINE_HELPERS)).toBe(3);
+  it("reads two fetches inline, besides the host's own read of the result", () => {
+    expect(inlineFetches(INLINE_GLSL, INLINE_HELPERS)).toBe(2);
   });
 
   it("leads the pass helpers with highp ints, which the pyramid's index sums need", () => {
@@ -67,7 +67,7 @@ describe("the GLSL", () => {
   });
 
   it("writes every float constant with a decimal point", () => {
-    const src = [...PASSES.map((p) => p.glsl + p.helpers), INLINE_HELPERS, inlineGlsl("u_x_stageResult")].join("\n");
+    const src = [...PASSES.map((p) => p.glsl + p.helpers), INLINE_HELPERS, INLINE_GLSL].join("\n");
     expect(src).not.toMatch(/\b(?:float|const float)\s+\w+\s*=\s*-?\d+\s*;/);
     expect(src).not.toMatch(/\d\.\d*e[+-]?\d+(?![\d.])/);
     expect(src).not.toMatch(/NaN|Infinity|undefined/);

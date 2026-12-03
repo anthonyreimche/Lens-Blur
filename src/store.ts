@@ -27,6 +27,9 @@ export interface UiState {
   revision: number;
 }
 
+/** Half of brush.defaults.opacity: one full-opacity stroke moves the depth too far. */
+export const BRUSH_START_OPACITY = 0.5;
+
 const initialUi = (): UiState => ({
   busy: null,
   error: null,
@@ -34,7 +37,7 @@ const initialUi = (): UiState => ({
   tool: "none",
   brushSize: api.develop.brush.defaults.size,
   brushFeather: api.develop.brush.defaults.feather,
-  brushAmount: 0.5,
+  brushAmount: BRUSH_START_OPACITY,
   brushPreview: false,
   showDepth: false,
   revision: 0,

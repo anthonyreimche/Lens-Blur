@@ -24,6 +24,7 @@ import { PARAM, START_AMOUNT, methodOf, readParams } from "./params";
 import type { CatalogPhoto, NetworkAPI, StageTextureData } from "./safelight";
 
 export type PhotoRecord = Pick<CatalogPhoto, "id" | "copyOf" | "relPath" | "fileSize" | "rotation">;
+/** The develop param bag, as ParamScope.getParams gives it: untyped at runtime, read through readParams, methodOf and readStrokes. */
 type Bag = Readonly<Record<string, unknown>>;
 
 /** What the controller needs of Safelight (index.tsx wires the real API). */

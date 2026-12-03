@@ -3,13 +3,12 @@
 // how much, the bokeh's shape and brightness, the focal range, and the depth
 // refined by hand where the estimate is wrong.
 
-import type { ReactNode } from "react";
 import { estimate, runningController, setShowDepth, setTool } from "./actions";
 import type { LensBlurController } from "./controller";
 import { DepthStrip, HISTOGRAM_BINS } from "./DepthStrip";
 import { DEFAULTS, PARAM, RANGES, SHAPES, methodOf, readParams, type Shape } from "./params";
 import { React, api } from "./rt";
-import { busyText, ui, type Tool } from "./store";
+import { BRUSH_START_OPACITY, busyText, ui, type Tool } from "./store";
 import { readStrokes } from "./depth/strokes";
 
 const TITLE = "Lens Blur";
@@ -41,8 +40,12 @@ const TIPS = {
   method: "How the depth was made: by the depth model, or the simple top-to-bottom depth.",
 };
 
-function Tip(props: { title: string; children: ReactNode }) {
-  return <div title={props.title}>{props.children}</div>;
+/** `v` on the slider's step grid and inside its range. Core's Slider passes a
+ *  typed value through as is, and prints the value it is given raw. */
+function onStep(v: number, range: { min: number; max: number; step: number }): number {
+  const decimals = (String(range.step).split(".")[1] ?? "").length;
+  const snapped = Number((Math.round(v / range.step) * range.step).toFixed(decimals));
+  return Math.min(range.max, Math.max(range.min, snapped));
 }
 
 const endPreview = () => ui().setState({ brushPreview: false });
@@ -55,7 +58,7 @@ function useRevision(controller: LensBlurController | null): number {
 
 export function LensBlurPanel() {
   const { Slider } = api.components;
-  const { Button, Field, ProgressBar, Row, Section, Select, Stack, Toggle, tokens } = api.ui;
+  const { Button, Field, ProgressBar, Row, Section, Select, Stack, Text, Toggle } = api.ui;
   const brushDefaults = api.develop.brush.defaults;
   const scope = api.develop.useParamScope();
   const bag = scope.getParams();
@@ -81,13 +84,15 @@ export function LensBlurPanel() {
     <>
       {busyLabel && (
         <Stack gap={4}>
-          <span style={{ color: tokens.textSecondary, fontSize: 11 }}>{busyLabel}</span>
+          <Text tone="secondary">{busyLabel}</Text>
           <ProgressBar indeterminate />
         </Stack>
       )}
       {state.error && (
         <Row gap={6} align="flex-start">
-          <span style={{ color: tokens.textSecondary, fontSize: 11, flex: 1 }}>{state.error}</span>
+          <div style={{ flex: 1 }}>
+            <Text tone="secondary">{state.error}</Text>
+          </div>
           <Button variant="ghost" size="sm" aria-label="Dismiss" onClick={() => ui().setState({ error: null })}>
             ✕
           </Button>
@@ -98,7 +103,7 @@ export function LensBlurPanel() {
 
   if (!method) {
     return (
-      <Stack gap={8} style={{ padding: 8 }}>
+      <Stack gap={8} style={{ padding: 12 }}>
         <Row gap={6}>
           <Button variant="primary" size="sm" title={TIPS.estimate} disabled={!!state.busy} onClick={() => void estimate("model")}>
             Estimate depth
@@ -113,43 +118,43 @@ export function LensBlurPanel() {
   }
 
   return (
-    <Stack gap={8} style={{ padding: 8 }}>
-      <Tip title={TIPS.amount}>
+    <Stack gap={8} style={{ padding: 12 }}>
+      <Stack gap={2}>
         <Slider
           label="Blur amount"
-          value={params.amount}
+          title={TIPS.amount}
+          value={onStep(params.amount, RANGES.amount)}
           min={RANGES.amount.min}
           max={RANGES.amount.max}
           step={RANGES.amount.step}
           defaultValue={DEFAULTS.amount}
-          onChange={(v) => set("amount", v)}
+          onChange={(v) => set("amount", onStep(v, RANGES.amount))}
           onCommit={() => scope.commit(`${TITLE}: Blur amount`)}
         />
-      </Tip>
-      <Field label="Bokeh">
-        <Select
-          ariaLabel="Bokeh"
-          title={`${TIPS.shape} ${SHAPE_LABELS[SHAPES[params.shape]].title}.`}
-          value={String(params.shape)}
-          options={SHAPE_OPTIONS}
-          onChange={(v) => {
-            set("shape", Number(v));
-            scope.commit(`${TITLE}: Bokeh`);
-          }}
-        />
-      </Field>
-      <Tip title={TIPS.boost}>
+        <Field label="Bokeh">
+          <Select
+            ariaLabel="Bokeh"
+            title={`${TIPS.shape} ${SHAPE_LABELS[SHAPES[params.shape]].title}.`}
+            value={String(params.shape)}
+            options={SHAPE_OPTIONS}
+            onChange={(v) => {
+              set("shape", Number(v));
+              scope.commit(`${TITLE}: Bokeh`);
+            }}
+          />
+        </Field>
         <Slider
           label="Boost"
-          value={params.boost}
+          title={TIPS.boost}
+          value={onStep(params.boost, RANGES.boost)}
           min={RANGES.boost.min}
           max={RANGES.boost.max}
           step={RANGES.boost.step}
           defaultValue={DEFAULTS.boost}
-          onChange={(v) => set("boost", v)}
+          onChange={(v) => set("boost", onStep(v, RANGES.boost))}
           onCommit={() => scope.commit(`${TITLE}: Boost`)}
         />
-      </Tip>
+      </Stack>
       <Section
         title="Focal range"
         right={
@@ -190,52 +195,48 @@ export function LensBlurPanel() {
             </Button>
           </Row>
           {(tool === "nearer" || tool === "further") && (
-            <>
-              <Tip title={TIPS.size}>
-                <Slider
-                  label="Size"
-                  value={Math.round(state.brushSize * 100)}
-                  min={1}
-                  max={50}
-                  step={1}
-                  defaultValue={Math.round(brushDefaults.size * 100)}
-                  onChange={(v) => ui().setState({ brushSize: v / 100, brushPreview: true })}
-                  onCommit={endPreview}
-                />
-              </Tip>
-              <Tip title={TIPS.feather}>
-                <Slider
-                  label="Feather"
-                  value={Math.round(state.brushFeather * 100)}
-                  min={0}
-                  max={100}
-                  step={1}
-                  defaultValue={Math.round(brushDefaults.feather * 100)}
-                  onChange={(v) => ui().setState({ brushFeather: v / 100, brushPreview: true })}
-                  onCommit={endPreview}
-                />
-              </Tip>
-              <Tip title={TIPS.strength}>
-                <Slider
-                  label="Strength"
-                  value={Math.round(state.brushAmount * 100)}
-                  min={1}
-                  max={100}
-                  step={1}
-                  defaultValue={50}
-                  onChange={(v) => ui().setState({ brushAmount: v / 100 })}
-                />
-              </Tip>
-            </>
+            <Stack gap={2}>
+              <Slider
+                label="Size"
+                title={TIPS.size}
+                value={Math.round(state.brushSize * 100)}
+                min={1}
+                max={50}
+                step={1}
+                defaultValue={Math.round(brushDefaults.size * 100)}
+                onChange={(v) => ui().setState({ brushSize: v / 100, brushPreview: true })}
+                onCommit={endPreview}
+              />
+              <Slider
+                label="Feather"
+                title={TIPS.feather}
+                value={Math.round(state.brushFeather * 100)}
+                min={0}
+                max={100}
+                step={1}
+                defaultValue={Math.round(brushDefaults.feather * 100)}
+                onChange={(v) => ui().setState({ brushFeather: v / 100, brushPreview: true })}
+                onCommit={endPreview}
+              />
+              <Slider
+                label="Opacity"
+                title={TIPS.strength}
+                value={Math.round(state.brushAmount * 100)}
+                min={1}
+                max={100}
+                step={1}
+                defaultValue={Math.round(BRUSH_START_OPACITY * 100)}
+                onChange={(v) => ui().setState({ brushAmount: v / 100 })}
+              />
+            </Stack>
           )}
         </Stack>
       </Section>
       <Row gap={8} justify="space-between">
-        <div title={TIPS.showDepth}>
-          <Toggle label="Show depth" checked={state.showDepth} onChange={setShowDepth} />
-        </div>
-        <div title={TIPS.method} style={{ minWidth: 110 }}>
+        <Toggle label="Show depth" title={TIPS.showDepth} checked={state.showDepth} onChange={setShowDepth} />
+        <div style={{ minWidth: 110 }}>
           <Select
+            title={TIPS.method}
             ariaLabel="Depth"
             value={method}
             disabled={!!state.busy}

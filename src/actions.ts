@@ -64,8 +64,8 @@ export async function estimate(method: DepthMethod, opts: { startBlur?: boolean 
   }
 }
 
-// The refine brush's settings by the official brush's names: Strength is how
-// much a stroke lays down, its opacity. It has no flow.
+// The refine brush's settings by the official brush's names: Opacity is how
+// much a stroke lays down. It has no flow.
 const BRUSH_KEYS = { size: "brushSize", feather: "brushFeather", opacity: "brushAmount" } as const;
 
 /** Whether the held tool takes the brush shortcut `action`; with `run`, take it. */
