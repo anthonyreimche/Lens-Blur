@@ -5,7 +5,7 @@ import type { LensBlurController } from "./controller";
 import type { DepthMethod } from "./depth/estimator";
 import type { DepthStroke } from "./depth/strokes";
 import { BAND_WIDTH, bandAround, bandFromSamples, samplesIn, type Band } from "./model";
-import { PARAM, readParams } from "./params";
+import { PARAM, focalRangeDetail, readParams } from "./params";
 import { api } from "./rt";
 import type { CanvasTool } from "./safelight";
 import { ui, type Tool } from "./store";
@@ -103,7 +103,7 @@ export function setShowDepth(on: boolean): void {
 function setBand(band: Band, label: string): void {
   const dev = api.stores.useDevelopStore.getState();
   dev.setDynParams({ [PARAM.near]: band.near, [PARAM.far]: band.far });
-  void dev.commitEdit(label);
+  void dev.commitEdit(label, { detail: focalRangeDetail(band) });
 }
 
 /** Focuses on the depth at (u, v), 0 to 1 across the photo, keeping the focal

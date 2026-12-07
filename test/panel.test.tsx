@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import * as React from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { DepthHistogram } from "../src/DepthStrip";
 import { activate, deactivate, PANEL_ID } from "../src/index";
 import { PARAM, SHAPES, STAGE_ID } from "../src/params";
 import { BRUSH_START_OPACITY, ui } from "../src/store";
@@ -109,7 +110,7 @@ describe("with a depth", () => {
     expect(rig.sliders(container).map((s) => s.label)).toEqual(["Blur amount", "Boost"]);
     for (const s of rig.sliders(container)) expect(s.title).toBeTruthy();
     for (const el of container.querySelectorAll("[data-slider]")) expect(el.parentElement?.getAttribute("title")).toBeNull();
-    expect(screen.getByRole("slider", { name: "Focal range" }).getAttribute("title")).toMatch(/nearest on the left/);
+    expect(rig.markerStrip("Focal range").title).toMatch(/nearest on the left/);
   });
 
   it("puts the depth method's tooltip on its select", () => {
@@ -181,20 +182,42 @@ describe("with a depth", () => {
     expect(rig.viewValues()).toBeNull();
   });
 
-  it("moves the focal range farther with the right arrow, as one step", () => {
+  it("draws the focal range as core's marker strip on a graph of the photo's depths, nearest on the left", () => {
     const rig = start(WITH_DEPTH);
     show(rig);
-    fireEvent.keyDown(screen.getByRole("slider", { name: "Focal range" }), { key: "ArrowRight" });
+    const strip = rig.markerStrip("Focal range");
+    expect(strip.values).toEqual([0.4, 0.5]);
+    expect([strip.min, strip.max]).toEqual([0, 1]);
+    expect(strip.span).toEqual([0, 1]);
+    expect(strip.spanJumps).toBe(true);
+    expect(strip.minGap).toBe(0.005);
+    expect(strip.step).toBe(0.0001);
+    expect(strip.keyStep).toBe(0.01);
+    expect(strip.handleLabels).toEqual(["Near edge", "Far edge"]);
+    expect(strip.formatValue?.(0.4)).toBe("40%");
+    expect(strip.backdrop).toBeTruthy();
+  });
+
+  it("moves the focal range farther a step at a time, as one step", () => {
+    const rig = start(WITH_DEPTH);
+    show(rig);
+    act(() => rig.markerStrip("Focal range").onChange([0.41, 0.51], "span"));
+    act(() => rig.markerStrip("Focal range").onCommit?.());
     expect(rig.params()[PARAM.near]).toBeCloseTo(0.59, 6);
     expect(rig.params()[PARAM.far]).toBeCloseTo(0.49, 6);
     expect(rig.commits).toEqual(["Lens Blur: Focal range"]);
+    expect(rig.details).toEqual(["Near 41% · Far 51%"]);
   });
 
-  it("keeps the arrow keys from core's photo stepping while the strip has focus", () => {
+  it("moves one edge of the focal range and leaves the other", () => {
     const rig = start(WITH_DEPTH);
     show(rig);
-    const owned = screen.getByRole("slider", { name: "Focal range" }).getAttribute("data-own-keys")?.split(" ") ?? [];
-    expect(owned).toEqual(expect.arrayContaining(["ArrowLeft", "ArrowRight", "Shift+ArrowLeft", "Shift+ArrowRight"]));
+    act(() => rig.markerStrip("Focal range").onChange([0.3, 0.5], 0));
+    expect(rig.params()[PARAM.near]).toBe(0.7);
+    expect(rig.params()[PARAM.far]).toBe(0.5);
+    act(() => rig.markerStrip("Focal range").onChange([0.3, 0.8123], 1));
+    expect(rig.params()[PARAM.far]).toBe(0.1877);
+    expect(rig.params()[PARAM.near]).toBe(0.7);
   });
 
   it("snaps a typed amount and boost to the step and keeps them in range", () => {
@@ -227,31 +250,22 @@ describe("with a depth", () => {
     expect((container.firstElementChild as HTMLElement).style.padding).toBe("12px");
   });
 
-  it("moves the focal range with the depth strip and commits on release", () => {
+  it("moves the focal range where the strip centres it and commits on release", () => {
     const rig = start(WITH_DEPTH);
     show(rig);
-    const strip = screen.getByRole("slider", { name: "Focal range" });
-    Object.defineProperty(strip, "offsetWidth", { value: 200 });
-    strip.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 40, right: 200, bottom: 40, x: 0, y: 0, toJSON: () => ({}) });
-    strip.setPointerCapture = () => undefined;
-    fireEvent.pointerDown(strip, { button: 0, clientX: 180, pointerId: 1 });
-    fireEvent.pointerUp(strip, { pointerId: 1 });
+    act(() => rig.markerStrip("Focal range").onChange([0.85, 0.95], "span"));
+    act(() => rig.markerStrip("Focal range").onCommit?.());
     expect(rig.params()[PARAM.far]).toBeCloseTo(0.05, 6);
     expect(rig.params()[PARAM.near]).toBeCloseTo(0.15, 6);
     expect(rig.commits).toEqual(["Lens Blur: Focal range"]);
+    expect(rig.details).toEqual(["Near 85% · Far 95%"]);
   });
 
-  it("reads the strip's pointer through core's framePoint, under Interface scale", () => {
-    const rig = start(WITH_DEPTH);
-    const framePoint = vi.spyOn(rig.api.develop, "framePoint");
-    show(rig);
-    const strip = screen.getByRole("slider", { name: "Focal range" });
-    Object.defineProperty(strip, "offsetWidth", { value: 200 });
-    strip.getBoundingClientRect = () => ({ left: 0, top: 0, width: 240, height: 48, right: 240, bottom: 48, x: 0, y: 0, toJSON: () => ({}) });
-    strip.setPointerCapture = () => undefined;
-    fireEvent.pointerDown(strip, { button: 0, clientX: 216, pointerId: 1 });
-    fireEvent.pointerUp(strip, { pointerId: 1 });
-    expect(framePoint).toHaveBeenCalledWith(strip, 216, expect.any(Number));
-    expect(rig.params()[PARAM.far]).toBeCloseTo(0.05, 6);
+  it("draws the depth histogram behind the strip, a bar per bin as tall as its share of the peak", () => {
+    start(WITH_DEPTH);
+    const { container } = render(<DepthHistogram histogram={[1, 2, 4, 0]} />);
+    const bars = [...container.querySelectorAll<HTMLElement>("[data-depth-bin]")];
+    expect(bars.map((b) => b.style.height)).toEqual(["25%", "50%", "100%", "0%"]);
+    expect(bars.map((b) => b.style.left)).toEqual(["0%", "25%", "50%", "75%"]);
   });
 });

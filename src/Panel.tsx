@@ -6,20 +6,13 @@
 import { estimate, runningController, setShowDepth, setTool } from "./actions";
 import type { LensBlurController } from "./controller";
 import { DepthStrip, HISTOGRAM_BINS } from "./DepthStrip";
-import { DEFAULTS, PARAM, RANGES, SHAPES, methodOf, readParams, type Shape } from "./params";
+import { DEFAULTS, PARAM, RANGES, SHAPES, SHAPE_LABELS, focalRangeDetail, methodOf, readParams } from "./params";
 import { React, api } from "./rt";
 import { BRUSH_START_OPACITY, busyText, ui, type Tool } from "./store";
 import { readStrokes } from "./depth/strokes";
 
 const TITLE = "Lens Blur";
 
-const SHAPE_LABELS: Record<Shape, { label: string; title: string }> = {
-  circle: { label: "Circle", title: "Round, evenly lit discs, as from a wide-open lens" },
-  bubble: { label: "Bubble", title: "Discs with a bright rim, as from an old or over-corrected lens" },
-  blade5: { label: "5 blades", title: "Pentagons, as from a lens stopped down with five aperture blades" },
-  ring: { label: "Ring", title: "Hollow rings, as from a mirror lens" },
-  cateye: { label: "Cat eye", title: "Discs that narrow toward the frame's edges, as a fast lens's do" },
-};
 const SHAPE_OPTIONS = SHAPES.map((s, i) => ({ value: String(i), label: SHAPE_LABELS[s].label }));
 
 const TIPS = {
@@ -167,7 +160,7 @@ export function LensBlurPanel() {
           histogram={histogram}
           band={{ near: params.near, far: params.far }}
           onChange={(b) => scope.setParams({ [PARAM.near]: b.near, [PARAM.far]: b.far })}
-          onCommit={() => scope.commit(`${TITLE}: Focal range`)}
+          onCommit={() => scope.commit(`${TITLE}: Focal range`, { detail: focalRangeDetail(readParams(scope.getParams())) })}
         />
       </Section>
       <Section

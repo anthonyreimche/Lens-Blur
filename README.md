@@ -183,5 +183,6 @@ npm run check       # typecheck, build, unit tests
 npm run test:gpu    # the stage on Safelight's renderer, in a SafeLight checkout
 ```
 
-It needs Safelight 3.2.9, whose stage reads its whole result texel, alpha
-included, as `stageResult4`, and whose sliders and toggles take a tooltip.
+It needs Safelight 3.2.10: its stage reads its whole result texel, alpha
+included, as `stageResult4`, its sliders and toggles take a tooltip, and the
+depth strip is core's marker strip.

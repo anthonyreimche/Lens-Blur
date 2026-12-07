@@ -20,7 +20,7 @@ import { MODEL, downloadModel, loadModel } from "./depth/model-file";
 import { DEPTH_DATA_KEY, decodeDepth, encodeDepth } from "./depth/photo-data";
 import type { ModelStore } from "./depth/store";
 import { applyStrokes, readStrokes, type DepthStroke } from "./depth/strokes";
-import { PARAM, START_AMOUNT, methodOf, readParams } from "./params";
+import { PARAM, START_AMOUNT, focalRangeDetail, methodOf, readParams } from "./params";
 import type { CatalogPhoto, NetworkAPI, StageTextureData } from "./safelight";
 
 export type PhotoRecord = Pick<CatalogPhoto, "id" | "copyOf" | "relPath" | "fileSize" | "rotation">;
@@ -33,7 +33,7 @@ export interface ControllerHost {
   openPhotoId(): string | null;
   openBag(): Bag;
   setBag(patch: Record<string, unknown>): void;
-  commit(label: string): Promise<void>;
+  commit(label: string, detail?: string): Promise<void>;
   /** The open photo's source, about 1024 px on its long edge. */
   sourcePixels(): Pixels | null;
   /** A small rendering of a photo that isn't open. */
@@ -74,6 +74,8 @@ interface Shown {
   sig: string;
   map: DepthMap;
 }
+
+const METHOD_NAMES: Record<DepthMethod, string> = { model: "Estimated", simple: "Simple" };
 
 export class LensBlurController {
   private readonly bases = new Map<string, DepthMap>();
@@ -127,32 +129,35 @@ export class LensBlurController {
 
   /** `photo`'s depth by `method`, before strokes: from memory, kept with the
    *  photo (or its original), or made now. The model's is made only for the
-   *  open photo, from `pixels`; another photo without one has none. */
-  private base(photo: PhotoRecord, method: DepthMethod, pixels: Pixels | null): Promise<DepthMap> {
+   *  open photo, from `pixels`; another photo without one has none. The open
+   *  photo's simple depth waits for its pixels unless `rendered` allows a
+   *  rendering of it (core's provider, which can't wait). */
+  private base(photo: PhotoRecord, method: DepthMethod, pixels: Pixels | null, rendered = false): Promise<DepthMap> {
     const key = `${method}|${sourceKeyOf(photo)}`;
     const held = this.bases.get(key);
     if (held) {
       this.remember(key, held);
       return Promise.resolve(held);
     }
-    const running = this.making.get(key);
+    const making = `${key}|${rendered}`;
+    const running = this.making.get(making);
     if (running) return running;
-    const made = this.make(photo, method, pixels);
-    this.making.set(key, made);
+    const made = this.make(photo, method, pixels, rendered);
+    this.making.set(making, made);
     made.then(
       (map) => {
-        this.making.delete(key);
+        this.making.delete(making);
         this.remember(key, map);
       },
-      () => this.making.delete(key),
+      () => this.making.delete(making),
     );
     return made;
   }
 
-  private async make(photo: PhotoRecord, method: DepthMethod, pixels: Pixels | null): Promise<DepthMap> {
+  private async make(photo: PhotoRecord, method: DepthMethod, pixels: Pixels | null, rendered: boolean): Promise<DepthMap> {
     const open = photo.id === this.host.openPhotoId();
     if (method === "simple") {
-      if (open && !pixels) throw new AwaitingPixels();
+      if (open && !pixels && !rendered) throw new AwaitingPixels();
       const source = pixels ?? (await this.host.renderPixels(photo.id));
       if (!source) throw new Error("Lens Blur couldn't read the photo to make its depth.");
       return simpleDepthFor(source);
@@ -185,7 +190,7 @@ export class LensBlurController {
       if (readParams(bag ?? {}).amount >= 0.5) throw new Error(NO_DEPTH_YET);
       return null;
     }
-    const base = await this.base(photo, method, open ? this.host.sourcePixels() : null);
+    const base = await this.base(photo, method, open ? this.host.sourcePixels() : null, true);
     if (signal.aborted) return null;
     return depthTexture(applyStrokes(base, readStrokes(bag?.[PARAM.refine])));
   };
@@ -293,12 +298,14 @@ export class LensBlurController {
     if (this.host.openPhotoId() !== photo.id) return;
     const bag = this.host.openBag();
     const patch: Record<string, unknown> = { [PARAM.method]: method };
+    let detail = `${METHOD_NAMES[method]} depth`;
     if (startBlur && readParams(bag).amount === 0) {
       const band = autoBand(applyStrokes(base, readStrokes(bag[PARAM.refine])));
       Object.assign(patch, { [PARAM.amount]: START_AMOUNT, [PARAM.near]: band.near, [PARAM.far]: band.far });
+      detail += ` · Blur ${START_AMOUNT}% · ${focalRangeDetail(band)}`;
     }
     this.host.setBag(patch);
-    await this.host.commit("Lens Blur depth");
+    await this.host.commit("Lens Blur depth", detail);
   }
 
   /** Writes the open photo's refine strokes; ends the undo step when

@@ -42,7 +42,7 @@ export function hostFor(host: SafelightAPI): ControllerHost {
     openPhotoId: () => dev().photoId,
     openBag: () => dev().paramBag,
     setBag: (patch) => dev().setDynParams(patch),
-    commit: (label) => dev().commitEdit(label),
+    commit: (label, detail) => dev().commitEdit(label, detail ? { detail } : undefined),
     sourcePixels: () => host.develop.sourcePixels(),
     renderPixels: async (id) => {
       const bitmap = await host.develop.renderPhotoFrame(id, host.develop.normalizeParams({}));
@@ -62,7 +62,7 @@ export function hostFor(host: SafelightAPI): ControllerHost {
 function reset(): void {
   const dev = api.stores.useDevelopStore.getState();
   dev.setDynParams(Object.fromEntries(Object.values(PARAM).map((k) => [k, undefined])));
-  void dev.commitEdit("Lens Blur reset");
+  void dev.commitEdit("Lens Blur reset", { detail: "All settings" });
 }
 
 export function activate(host: SafelightAPI): void {

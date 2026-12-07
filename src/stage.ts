@@ -7,14 +7,14 @@
 // needs none of them.
 
 import { INLINE_GLSL, INLINE_HELPERS, MAX_LEVELS, PASSES } from "./glsl";
-import { DEFAULTS, DEPTH_KEY, RANGES, SHAPES, STAGE_ID, type UniformKey } from "./params";
+import { DEFAULTS, DEPTH_KEY, FOCAL_EDGE_DISPLAY, RANGES, SHAPES, SHAPE_LABELS, STAGE_ID, type UniformKey } from "./params";
 import type { ProcessingStageContribution, UniformDeclaration } from "./safelight";
 
 const UNIFORMS: Record<UniformKey, UniformDeclaration> = {
   amount: { key: "amount", glslType: "float", default: DEFAULTS.amount, range: RANGES.amount, label: "Blur amount" },
-  near: { key: "near", glslType: "float", default: DEFAULTS.near, range: { min: 0, max: 1 }, label: "Focal range near" },
-  far: { key: "far", glslType: "float", default: DEFAULTS.far, range: { min: 0, max: 1 }, label: "Focal range far" },
-  shape: { key: "shape", glslType: "int", default: DEFAULTS.shape, range: { min: 0, max: SHAPES.length - 1, step: 1 }, label: "Bokeh" },
+  near: { key: "near", glslType: "float", default: DEFAULTS.near, range: { min: 0, max: 1 }, label: "Focal range near", display: FOCAL_EDGE_DISPLAY },
+  far: { key: "far", glslType: "float", default: DEFAULTS.far, range: { min: 0, max: 1 }, label: "Focal range far", display: FOCAL_EDGE_DISPLAY },
+  shape: { key: "shape", glslType: "int", default: DEFAULTS.shape, range: { min: 0, max: SHAPES.length - 1, step: 1 }, label: "Bokeh", display: { options: SHAPES.map((s) => SHAPE_LABELS[s].label) } },
   boost: { key: "boost", glslType: "float", default: DEFAULTS.boost, range: RANGES.boost, label: "Boost" },
   view: { key: "view", glslType: "float", default: 0 },
 };

@@ -63,7 +63,7 @@ function rig(opts: RigOptions = {}) {
       for (const [k, v] of Object.entries(patch)) if (v === undefined) delete next[k];
       bags[open] = next;
     },
-    commit: async (label) => void log.push(`commit ${open?.slice(0, 2)} ${label}`),
+    commit: async (label, detail) => void log.push(`commit ${open?.slice(0, 2)} ${label}${detail ? ` | ${detail}` : ""}`),
     sourcePixels: () => PIXELS,
     renderPixels: vi.fn(async () => ({ data: new Uint8ClampedArray(32 * 24 * 4), width: 32, height: 24 })),
     savedBag: async (id) => opts.saved?.[id] ?? null,
@@ -100,7 +100,10 @@ describe("estimating the open photo's depth", () => {
   it("records the method with a first blur focused on the middle, as one step", async () => {
     const r = rig();
     await r.controller.estimateOpen("simple");
-    expect(r.log).toEqual([`set 0b ${[PARAM.method, PARAM.amount, PARAM.near, PARAM.far].join(",")}`, "commit 0b Lens Blur depth"]);
+    expect(r.log).toEqual([
+      `set 0b ${[PARAM.method, PARAM.amount, PARAM.near, PARAM.far].join(",")}`,
+      expect.stringMatching(/^commit 0b Lens Blur depth \| Simple depth · Blur 50% · Near \d+% · Far \d+%$/),
+    ]);
     expect(r.bag()[PARAM.method]).toBe("simple");
     expect(r.bag()[PARAM.amount]).toBe(START_AMOUNT);
   });
@@ -247,6 +250,20 @@ describe("another photo's depth, for core's provider", () => {
     await expect(r.controller.provide(B.id, signal())).rejects.toThrow(/no depth for this photo yet.*open it in Develop/);
   });
 
+  // Core asks for the open photo's depth too (its thumbnail, an export) and
+  // may ask before the photo's pixels arrive: the simple depth needs only the
+  // photo's shape, which a rendering gives, so the frame isn't failed.
+  it("makes the open photo's simple depth from a rendering while its pixels are still loading", async () => {
+    const r = rig();
+    r.host.sourcePixels = () => null;
+    r.setBag(A.id, { [PARAM.method]: "simple", [PARAM.amount]: 50 });
+    const syncing = r.controller.syncOpen();
+    const tex = await r.controller.provide(A.id, signal());
+    await syncing;
+    expect(r.host.renderPixels).toHaveBeenCalledWith(A.id);
+    expect(tex?.width).toBe(32);
+  });
+
   it("is none for a photo without a Lens Blur", async () => {
     const r = rig({ saved: { [B.id]: { [PARAM.near]: 0.6 } } });
     expect(await r.controller.provide(B.id, signal())).toBeNull();
@@ -347,7 +364,7 @@ describe("estimating a depth for a mask only", () => {
   it("records the method and leaves the blur off", async () => {
     const r = rig();
     await r.controller.estimateOpen("simple", { startBlur: false });
-    expect(r.log).toEqual([`set 0b ${PARAM.method}`, "commit 0b Lens Blur depth"]);
+    expect(r.log).toEqual([`set 0b ${PARAM.method}`, "commit 0b Lens Blur depth | Simple depth"]);
     expect(r.bag()[PARAM.amount]).toBeUndefined();
   });
 });

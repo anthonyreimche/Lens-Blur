@@ -16,6 +16,7 @@ import type {
   PanelContribution,
   ParamScope,
   ProcessingStageContribution,
+  MarkerStripProps,
   SafelightAPI,
   SliderProps,
   StageTextureData,
@@ -61,6 +62,8 @@ export interface Rig {
   params(): Readonly<Record<string, unknown>>;
   setParams(patch: Record<string, unknown>): void;
   commits: string[];
+  /** The detail each undo step was committed with, in step order. */
+  details: (string | undefined)[];
   /** Stage texture variants set, by "{stageId}.{key}#{variant}". */
   textures: Map<string, StageTextureData>;
   /** Provided variants let go of, as "{stageId}.{key}#{variant}". */
@@ -75,6 +78,8 @@ export interface Rig {
   tool(): CanvasTool | null;
   viewValues(): Record<string, unknown> | null;
   sliders(root: ParentNode): SliderProps[];
+  /** The props the range slider named `label` last rendered with. */
+  markerStrip(label: string): MarkerStripProps;
   /** What the official brush ring was last drawn with, if it was. */
   brushCursor(): BrushCursorSeen | null;
 }
@@ -86,6 +91,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
   const stages: ProcessingStageContribution[] = [];
   const providers = new Map<string, Provide>();
   const commits: string[] = [];
+  const details: (string | undefined)[] = [];
   const textures = new Map<string, StageTextureData>();
   const dropped: string[] = [];
   const listeners = new Set<(m: BroadcastMessage) => void>();
@@ -96,7 +102,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
     photoId: string | null;
     paramBag: Record<string, unknown>;
     setDynParams(patch: Record<string, unknown>): void;
-    commitEdit(label: string): Promise<void>;
+    commitEdit(label: string, options?: { detail?: string }): Promise<void>;
   }>()((set) => ({
     photoId: PHOTO_ID,
     paramBag: { ...initial },
@@ -106,11 +112,12 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
         for (const [k, v] of Object.entries(patch)) if (v === undefined) delete next[k];
         return { paramBag: next };
       }),
-    commitEdit: async (label) => void commits.push(label),
+    commitEdit: async (label, options) => void (commits.push(label), details.push(options?.detail)),
   }));
   const catalog = create(() => ({ photos: [{ id: PHOTO_ID, relPath: "a/IMG_1.CR2", fileSize: 1000, rotation: 0 }] }));
   const canvas = create<{ held: CanvasTool | null; view: Record<string, unknown> | null }>()(() => ({ held: null, view: null }));
   const sliderProps = new Map<number, SliderProps>();
+  const markerStripProps = new Map<string, MarkerStripProps>();
   let cursorSeen: BrushCursorSeen | null = null;
 
   function BrushCursor(props: BrushCursorSeen) {
@@ -140,8 +147,13 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
       getParam: (key) => (key in params ? params[key] : defaults.get(key)),
       getParams: () => params,
       setParams: (patch) => develop.getState().setDynParams(patch),
-      commit: (label) => void commits.push(label),
+      commit: (label, options) => void (commits.push(label), details.push(options?.detail)),
     };
+  }
+
+  function MarkerStrip(props: MarkerStripProps) {
+    markerStripProps.set(props.label, props);
+    return React.createElement("div", { role: "group", "aria-label": props.label, title: props.title }, props.backdrop);
   }
 
   function Slider(props: SliderProps) {
@@ -182,7 +194,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
       },
     },
     network: { fetch: async () => new Response(new Uint8Array([0])) },
-    components: { Slider },
+    components: { Slider, MarkerStrip },
     ui: {
       Button: passThrough("button"),
       Field: ({ label, children }: Props) => React.createElement("label", null, label as React.ReactNode, children),
@@ -246,6 +258,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
     params: () => develop.getState().paramBag,
     setParams: (patch) => develop.getState().setDynParams(patch),
     commits,
+    details,
     textures,
     dropped,
     maskKinds,
@@ -256,6 +269,11 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
     tool: () => canvas.getState().held,
     viewValues: () => canvas.getState().view,
     brushCursor: () => cursorSeen,
+    markerStrip: (label) => {
+      const props = markerStripProps.get(label);
+      if (!props) throw new Error(`no marker strip "${label}"`);
+      return props;
+    },
     sliders: (root) =>
       [...root.querySelectorAll("[data-slider]")].map((e) => {
         const props = sliderProps.get(Number(e.getAttribute("data-slider")));

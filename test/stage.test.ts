@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { INLINE_GLSL, INLINE_HELPERS, MAX_LEVELS, PASSES, PASS_HELPERS, TAPS } from "../src/glsl";
-import { DEPTH_KEY, STAGE_ID, UNIFORM_KEYS } from "../src/params";
+import { DEPTH_KEY, STAGE_ID, UNIFORM_KEYS, focalRangeDetail } from "../src/params";
 import { lensBlurStage } from "../src/stage";
 import { fetchBudget, inlineFetches } from "./support/fetch-budget";
 
@@ -71,5 +71,24 @@ describe("the GLSL", () => {
     expect(src).not.toMatch(/\b(?:float|const float)\s+\w+\s*=\s*-?\d+\s*;/);
     expect(src).not.toMatch(/\d\.\d*e[+-]?\d+(?![\d.])/);
     expect(src).not.toMatch(/NaN|Infinity|undefined/);
+  });
+});
+
+describe("how the values read in History", () => {
+  const declared = (key: string) => stage.uniforms.find((u) => u.key === key)?.display;
+
+  it("shows the focal range's edges as the strip's markers do, measured from the near end", () => {
+    expect(declared("near")).toEqual({ scale: -100, offset: 100, unit: "%", decimals: 0 });
+    expect(declared("far")).toEqual(declared("near"));
+    expect(focalRangeDetail({ near: 0.8, far: 0.4 })).toBe("Near 20% · Far 60%");
+  });
+
+  it("names the bokeh shapes as the select does", () => {
+    expect(declared("shape")).toEqual({ options: ["Circle", "Bubble", "5 blades", "Ring", "Cat eye"] });
+  });
+
+  it("carries the same display into the pass that reads the uniform", () => {
+    const gather = stage.passes?.find((p) => p.uniforms?.some((u) => u.key === "near"));
+    for (const key of ["near", "far", "shape"]) expect(gather?.uniforms?.find((u) => u.key === key)?.display).toEqual(declared(key));
   });
 });

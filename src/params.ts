@@ -34,6 +34,23 @@ export const PARAM = {
 export const SHAPES = ["circle", "bubble", "blade5", "ring", "cateye"] as const;
 export type Shape = (typeof SHAPES)[number];
 
+export const SHAPE_LABELS: Record<Shape, { label: string; title: string }> = {
+  circle: { label: "Circle", title: "Round, evenly lit discs, as from a wide-open lens" },
+  bubble: { label: "Bubble", title: "Discs with a bright rim, as from an old or over-corrected lens" },
+  blade5: { label: "5 blades", title: "Pentagons, as from a lens stopped down with five aperture blades" },
+  ring: { label: "Ring", title: "Hollow rings, as from a mirror lens" },
+  cateye: { label: "Cat eye", title: "Discs that narrow toward the frame's edges, as a fast lens's do" },
+};
+
+/** How the focal range's edges read: the strip shows each marker's place from the near end. */
+export const FOCAL_EDGE_DISPLAY = { scale: -100, offset: 100, unit: "%", decimals: 0 } as const;
+
+const shownEdge = (stored: number): number => Math.round(FOCAL_EDGE_DISPLAY.offset + FOCAL_EDGE_DISPLAY.scale * stored);
+
+/** The focal range as the strip reads it, for the step that moved it. */
+export const focalRangeDetail = (band: { near: number; far: number }): string =>
+  `Near ${shownEdge(band.near)}% · Far ${shownEdge(band.far)}%`;
+
 export interface Params {
   /** 0 to 100: the largest blur, as a share of LB_MAX_RADIUS. */
   amount: number;
