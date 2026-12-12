@@ -21,6 +21,7 @@ import { DEPTH_DATA_KEY, decodeDepth, encodeDepth } from "./depth/photo-data";
 import type { ModelStore } from "./depth/store";
 import { applyStrokes, readStrokes, type DepthStroke } from "./depth/strokes";
 import { PARAM, START_AMOUNT, focalRangeDetail, methodOf, readParams } from "./params";
+import { Problem } from "./problem";
 import type { CatalogPhoto, NetworkAPI, StageTextureData } from "./safelight";
 
 export type PhotoRecord = Pick<CatalogPhoto, "id" | "copyOf" | "relPath" | "fileSize" | "rotation">;
@@ -82,7 +83,7 @@ export class LensBlurController {
   private readonly making = new Map<string, Promise<DepthMap>>();
   private readonly kept = new Set<string>();
   private readonly listeners = new Set<() => void>();
-  private readonly errorListeners = new Set<(message: string) => void>();
+  private readonly errorListeners = new Set<(message: string, error: unknown) => void>();
   private estimator: DepthEstimator | null = null;
   private shown: Shown | null = null;
   private version = 0;
@@ -101,8 +102,9 @@ export class LensBlurController {
     return () => this.listeners.delete(listener);
   }
 
-  /** Calls `listener` with the reason the open photo's depth couldn't be made. */
-  onError(listener: (message: string) => void): () => void {
+  /** Calls `listener` with the reason the open photo's depth couldn't be made,
+   *  and the error, which a Problem words for translation. */
+  onError(listener: (message: string, error: unknown) => void): () => void {
     this.errorListeners.add(listener);
     return () => this.errorListeners.delete(listener);
   }
@@ -159,7 +161,7 @@ export class LensBlurController {
     if (method === "simple") {
       if (open && !pixels && !rendered) throw new AwaitingPixels();
       const source = pixels ?? (await this.host.renderPixels(photo.id));
-      if (!source) throw new Error("Lens Blur couldn't read the photo to make its depth.");
+      if (!source) throw new Problem("Lens Blur couldn't read the photo to make its depth.");
       return simpleDepthFor(source);
     }
     const sourceKey = sourceKeyOf(photo);
@@ -170,8 +172,8 @@ export class LensBlurController {
         return kept;
       }
     }
-    if (!pixels) throw open ? new AwaitingPixels() : new Error(NO_DEPTH_YET);
-    if (!(await this.hasModel())) throw new Error("Lens Blur's depth model isn't downloaded yet: choose Estimate depth in its panel.");
+    if (!pixels) throw open ? new AwaitingPixels() : new Problem(NO_DEPTH_YET);
+    if (!(await this.hasModel())) throw new Problem("Lens Blur's depth model isn't downloaded yet: choose Estimate depth in its panel.");
     this.estimator ??= this.makeEstimator(() => loadModel(this.store));
     return fitTo(await this.estimator.estimate(pixels), pixels);
   }
@@ -187,7 +189,7 @@ export class LensBlurController {
     // Paste and sync carry the blur's values but not the method: a blur with
     // no depth of this photo's own is refused, never drawn unblurred.
     if (!method) {
-      if (readParams(bag ?? {}).amount >= 0.5) throw new Error(NO_DEPTH_YET);
+      if (readParams(bag ?? {}).amount >= 0.5) throw new Problem(NO_DEPTH_YET);
       return null;
     }
     const base = await this.base(photo, method, open ? this.host.sourcePixels() : null, true);
@@ -229,7 +231,7 @@ export class LensBlurController {
         } catch (e) {
           if (e instanceof AwaitingPixels) continue;
           const message = e instanceof Error ? e.message : String(e);
-          for (const l of this.errorListeners) l(message);
+          for (const l of this.errorListeners) l(message, e);
         }
       }
       // No await between the last check and this: a call meanwhile can't be lost.
@@ -275,7 +277,7 @@ export class LensBlurController {
   private openPhoto(): PhotoRecord {
     const id = this.host.openPhotoId();
     const photo = id ? this.host.photo(id) : undefined;
-    if (!photo) throw new Error("Open a photo in Develop first.");
+    if (!photo) throw new Problem("Open a photo in Develop first.");
     return photo;
   }
 
@@ -293,7 +295,7 @@ export class LensBlurController {
   async estimateOpen(method: DepthMethod, { startBlur = true }: { startBlur?: boolean } = {}): Promise<void> {
     const photo = this.openPhoto();
     const pixels = this.host.sourcePixels();
-    if (!pixels) throw new Error("The photo is still loading: try again in a moment.");
+    if (!pixels) throw new Problem("The photo is still loading: try again in a moment.");
     const base = await this.base(photo, method, pixels);
     if (this.host.openPhotoId() !== photo.id) return;
     const bag = this.host.openBag();

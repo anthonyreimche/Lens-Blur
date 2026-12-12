@@ -33,6 +33,9 @@ const TIPS = {
   method: "How the depth was made: by the depth model, or the simple top-to-bottom depth.",
 };
 
+/** Each bokeh's tooltip, one sentence pair to translate whole. */
+const SHAPE_TIPS = SHAPES.map((s) => `${TIPS.shape} ${SHAPE_LABELS[s].title}.`);
+
 /** `v` on the slider's step grid and inside its range. Core's Slider passes a
  *  typed value through as is, and prints the value it is given raw. */
 function onStep(v: number, range: { min: number; max: number; step: number }): number {
@@ -53,6 +56,7 @@ export function LensBlurPanel() {
   const { Slider } = api.components;
   const { Button, Field, ProgressBar, Row, Section, Select, Stack, Text, Toggle } = api.ui;
   const brushDefaults = api.develop.brush.defaults;
+  const t = api.i18n.useT();
   const scope = api.develop.useParamScope();
   const bag = scope.getParams();
   const params = readParams(bag);
@@ -77,7 +81,7 @@ export function LensBlurPanel() {
     <>
       {busyLabel && (
         <Stack gap={4}>
-          <Text tone="secondary">{busyLabel}</Text>
+          <Text tone="secondary">{t(busyLabel)}</Text>
           <ProgressBar indeterminate />
         </Stack>
       )}
@@ -86,7 +90,7 @@ export function LensBlurPanel() {
           <div style={{ flex: 1 }}>
             <Text tone="secondary">{state.error}</Text>
           </div>
-          <Button variant="ghost" size="sm" aria-label="Dismiss" onClick={() => ui().setState({ error: null })}>
+          <Button variant="ghost" size="sm" aria-label={t("Dismiss")} onClick={() => ui().setState({ error: null })}>
             ✕
           </Button>
         </Row>
@@ -98,11 +102,11 @@ export function LensBlurPanel() {
     return (
       <Stack gap={8} style={{ padding: 12 }}>
         <Row gap={6}>
-          <Button variant="primary" size="sm" title={TIPS.estimate} disabled={!!state.busy} onClick={() => void estimate("model")}>
-            Estimate depth
+          <Button variant="primary" size="sm" title={t(TIPS.estimate)} disabled={!!state.busy} onClick={() => void estimate("model")}>
+            {t("Estimate depth")}
           </Button>
-          <Button variant="secondary" size="sm" title={TIPS.simple} disabled={!!state.busy} onClick={() => void estimate("simple")}>
-            Simple depth
+          <Button variant="secondary" size="sm" title={t(TIPS.simple)} disabled={!!state.busy} onClick={() => void estimate("simple")}>
+            {t("Simple depth")}
           </Button>
         </Row>
         {status}
@@ -114,8 +118,8 @@ export function LensBlurPanel() {
     <Stack gap={8} style={{ padding: 12 }}>
       <Stack gap={2}>
         <Slider
-          label="Blur amount"
-          title={TIPS.amount}
+          label={t("Blur amount")}
+          title={t(TIPS.amount)}
           value={onStep(params.amount, RANGES.amount)}
           min={RANGES.amount.min}
           max={RANGES.amount.max}
@@ -124,12 +128,12 @@ export function LensBlurPanel() {
           onChange={(v) => set("amount", onStep(v, RANGES.amount))}
           onCommit={() => scope.commit(`${TITLE}: Blur amount`)}
         />
-        <Field label="Bokeh">
+        <Field label={t("Bokeh")}>
           <Select
-            ariaLabel="Bokeh"
-            title={`${TIPS.shape} ${SHAPE_LABELS[SHAPES[params.shape]].title}.`}
+            ariaLabel={t("Bokeh")}
+            title={t(SHAPE_TIPS[params.shape])}
             value={String(params.shape)}
-            options={SHAPE_OPTIONS}
+            options={SHAPE_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))}
             onChange={(v) => {
               set("shape", Number(v));
               scope.commit(`${TITLE}: Bokeh`);
@@ -137,8 +141,8 @@ export function LensBlurPanel() {
           />
         </Field>
         <Slider
-          label="Boost"
-          title={TIPS.boost}
+          label={t("Boost")}
+          title={t(TIPS.boost)}
           value={onStep(params.boost, RANGES.boost)}
           min={RANGES.boost.min}
           max={RANGES.boost.max}
@@ -149,10 +153,10 @@ export function LensBlurPanel() {
         />
       </Stack>
       <Section
-        title="Focal range"
+        title={t("Focal range")}
         right={
-          <Button variant="ghost" size="sm" active={tool === "focus"} title={TIPS.focus} onClick={() => toggleTool("focus")}>
-            Pick
+          <Button variant="ghost" size="sm" active={tool === "focus"} title={t(TIPS.focus)} onClick={() => toggleTool("focus")}>
+            {t("Pick")}
           </Button>
         }
       >
@@ -164,34 +168,34 @@ export function LensBlurPanel() {
         />
       </Section>
       <Section
-        title="Refine depth"
+        title={t("Refine depth")}
         right={
           strokes.length > 0 ? (
             <Button
               variant="ghost"
               size="sm"
-              title={TIPS.clear}
+              title={t(TIPS.clear)}
               onClick={() => void controller.refine([], `${TITLE}: Clear refinements`)}
             >
-              Clear
+              {t("Clear")}
             </Button>
           ) : null
         }
       >
         <Stack gap={6}>
           <Row gap={6}>
-            <Button variant="secondary" size="sm" active={tool === "nearer"} title={TIPS.nearer} onClick={() => toggleTool("nearer")}>
-              Nearer
+            <Button variant="secondary" size="sm" active={tool === "nearer"} title={t(TIPS.nearer)} onClick={() => toggleTool("nearer")}>
+              {t("Nearer")}
             </Button>
-            <Button variant="secondary" size="sm" active={tool === "further"} title={TIPS.further} onClick={() => toggleTool("further")}>
-              Further
+            <Button variant="secondary" size="sm" active={tool === "further"} title={t(TIPS.further)} onClick={() => toggleTool("further")}>
+              {t("Further")}
             </Button>
           </Row>
           {(tool === "nearer" || tool === "further") && (
             <Stack gap={2}>
               <Slider
-                label="Size"
-                title={TIPS.size}
+                label={t("Size")}
+                title={t(TIPS.size)}
                 value={Math.round(state.brushSize * 100)}
                 min={1}
                 max={50}
@@ -201,8 +205,8 @@ export function LensBlurPanel() {
                 onCommit={endPreview}
               />
               <Slider
-                label="Feather"
-                title={TIPS.feather}
+                label={t("Feather")}
+                title={t(TIPS.feather)}
                 value={Math.round(state.brushFeather * 100)}
                 min={0}
                 max={100}
@@ -212,8 +216,8 @@ export function LensBlurPanel() {
                 onCommit={endPreview}
               />
               <Slider
-                label="Opacity"
-                title={TIPS.strength}
+                label={t("Opacity")}
+                title={t(TIPS.strength)}
                 value={Math.round(state.brushAmount * 100)}
                 min={1}
                 max={100}
@@ -226,16 +230,16 @@ export function LensBlurPanel() {
         </Stack>
       </Section>
       <Row gap={8} justify="space-between">
-        <Toggle label="Show depth" title={TIPS.showDepth} checked={state.showDepth} onChange={setShowDepth} />
+        <Toggle label={t("Show depth")} title={t(TIPS.showDepth)} checked={state.showDepth} onChange={setShowDepth} />
         <div style={{ minWidth: 110 }}>
           <Select
-            title={TIPS.method}
-            ariaLabel="Depth"
+            title={t(TIPS.method)}
+            ariaLabel={t("Depth")}
             value={method}
             disabled={!!state.busy}
             options={[
-              { value: "model", label: "Estimated" },
-              { value: "simple", label: "Simple" },
+              { value: "model", label: t("Estimated") },
+              { value: "simple", label: t("Simple") },
             ]}
             onChange={(v) => void estimate(v === "simple" ? "simple" : "model")}
           />

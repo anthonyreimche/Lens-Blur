@@ -6,6 +6,7 @@ import type { DepthMethod } from "./depth/estimator";
 import type { DepthStroke } from "./depth/strokes";
 import { BAND_WIDTH, bandAround, bandFromSamples, samplesIn, type Band } from "./model";
 import { PARAM, focalRangeDetail, readParams } from "./params";
+import { problemText } from "./problem";
 import { api } from "./rt";
 import type { CanvasTool } from "./safelight";
 import { ui, type Tool } from "./store";
@@ -34,7 +35,7 @@ export function runningController(): LensBlurController | null {
   return current;
 }
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const message = (e: unknown) => problemText(e, api.i18n.t);
 
 /** Learns whether the model is downloaded (without reading it), for the panel's first draw. */
 export async function checkModel(): Promise<void> {

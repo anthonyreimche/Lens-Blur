@@ -7,6 +7,7 @@
 // an estimate that doesn't finish, in its time is ended; a worker that won't
 // start with several threads is replaced by one with a single thread.
 
+import { Problem } from "../problem";
 import { api } from "../rt";
 import DepthWorker from "./depth-worker?worker&inline";
 import { depthSize, resample, simpleDepth, type DepthMap } from "./map";
@@ -65,7 +66,9 @@ export interface WorkerEstimatorOptions {
   times?: EstimatorTimes;
 }
 
-const failure = (message: string) => new Error(message);
+/** The worker ended on an error, with its reason when it gave one. */
+const stopped = (e: ErrorEvent): Problem =>
+  e.message ? new Problem("The depth model's worker stopped: {reason}", { reason: e.message }) : new Problem("The depth model's worker stopped: unknown error");
 
 export class WorkerEstimator implements DepthEstimator {
   private worker: Worker | null = null;
@@ -99,15 +102,15 @@ export class WorkerEstimator implements DepthEstimator {
     };
     try {
       await new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(() => reject(failure("The depth model took too long to load.")), this.times.initMs + 5_000);
+        const timer = setTimeout(() => reject(new Problem("The depth model took too long to load.")), this.times.initMs + 5_000);
         worker.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
           clearTimeout(timer);
           if (data.kind === "ready") resolve();
-          else reject(failure(`The depth model wouldn't load: ${data.kind === "error" ? data.message : "no answer"}`));
+          else reject(data.kind === "error" ? new Problem("The depth model wouldn't load: {reason}", { reason: data.message }) : new Problem("The depth model wouldn't load: no answer"));
         };
         worker.onerror = (e) => {
           clearTimeout(timer);
-          reject(failure(`The depth model's worker stopped: ${e.message || "unknown error"}`));
+          reject(stopped(e));
         };
         worker.postMessage(request, [model]);
       });
@@ -134,18 +137,18 @@ export class WorkerEstimator implements DepthEstimator {
     return new Promise<DepthMap>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.stop();
-        reject(failure("The depth estimate took too long and was stopped."));
+        reject(new Problem("The depth estimate took too long and was stopped."));
       }, this.times.runMs);
       worker.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
         if (data.kind === "ready" || data.id !== id) return;
         clearTimeout(timer);
         if (data.kind === "depth") resolve({ width: data.width, height: data.height, data: data.data });
-        else reject(failure(`The depth estimate failed: ${data.message}`));
+        else reject(new Problem("The depth estimate failed: {reason}", { reason: data.message }));
       };
       worker.onerror = (e) => {
         clearTimeout(timer);
         this.stop();
-        reject(failure(`The depth model's worker stopped: ${e.message || "unknown error"}`));
+        reject(stopped(e));
       };
       const request: WorkerRequest = { kind: "run", id, rgba, width: pixels.width, height: pixels.height };
       worker.postMessage(request, [rgba.buffer]);

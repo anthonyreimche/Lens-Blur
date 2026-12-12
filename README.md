@@ -83,6 +83,10 @@ Each estimated depth is saved with its photo in the project, so `safelight`
 on the command line exports it too. It can't make a new estimate, though: the
 model lives in the app's own storage, which the command line doesn't see.
 
+## Languages
+
+From 1.3.0, on Safelight 3.2.11 or newer, the panel, the Depth Range mask's controls and Lens Blur's messages follow Safelight's language: English, French, German, Simplified Chinese and Traditional Chinese. The translations are in `locales/`, keyed by the English text. Undo's step names stay in English, because they are saved with the edit, and so does a reason passed on from the network or the depth model's runtime.
+
 ## How it works
 
 **Depth.** The estimate comes from Depth Anything V2 Small (Yang et al., 2024),

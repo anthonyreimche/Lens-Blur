@@ -46,10 +46,11 @@ export function DepthHistogram({ histogram }: { histogram: number[] | null }) {
 export function DepthStrip(props: { histogram: number[] | null; band: Band; onChange: (b: Band) => void; onCommit: () => void }) {
   const { MarkerStrip } = api.components;
   const { histogram, band, onChange, onCommit } = props;
+  const t = api.i18n.useT();
   return (
     <MarkerStrip
-      label="Focal range"
-      handleLabels={HANDLE_LABELS}
+      label={t("Focal range")}
+      handleLabels={HANDLE_LABELS.map((l) => t(l))}
       values={[round4(1 - band.near), round4(1 - band.far)]}
       min={0}
       max={1}
@@ -59,7 +60,7 @@ export function DepthStrip(props: { histogram: number[] | null; band: Band; onCh
       span={[0, 1]}
       spanJumps
       formatValue={percent}
-      title="The photo's depths, nearest on the left. The lit range stays sharp: drag its edges to widen or narrow it, drag it to move it, or click elsewhere to focus there. The arrow keys move it too."
+      title={t("The photo's depths, nearest on the left. The lit range stays sharp: drag its edges to widen or narrow it, drag it to move it, or click elsewhere to focus there. The arrow keys move it too.")}
       backdrop={<DepthHistogram histogram={histogram} />}
       onChange={([left, right]) => onChange({ near: round4(1 - left), far: round4(1 - right) })}
       onCommit={onCommit}

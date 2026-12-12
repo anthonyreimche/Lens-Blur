@@ -76,22 +76,22 @@ function te(e, t) {
 }
 //#endregion
 //#region src/params.ts
-var y = "lens-blur", b = `${y}.blur`, x = "depth", ne = "method", re = "refine", S = (e) => `${b}.${e}`, C = {
-	amount: S("amount"),
-	near: S("near"),
-	far: S("far"),
-	shape: S("shape"),
-	boost: S("boost"),
-	view: S("view"),
-	method: S(ne),
-	refine: S(re)
-}, w = [
+var ne = "lens-blur", y = `${ne}.blur`, b = "depth", re = "method", ie = "refine", x = (e) => `${y}.${e}`, S = {
+	amount: x("amount"),
+	near: x("near"),
+	far: x("far"),
+	shape: x("shape"),
+	boost: x("boost"),
+	view: x("view"),
+	method: x(re),
+	refine: x(ie)
+}, C = [
 	"circle",
 	"bubble",
 	"blade5",
 	"ring",
 	"cateye"
-], ie = {
+], ae = {
 	circle: {
 		label: "Circle",
 		title: "Round, evenly lit discs, as from a wide-open lens"
@@ -112,18 +112,18 @@ var y = "lens-blur", b = `${y}.blur`, x = "depth", ne = "method", re = "refine",
 		label: "Cat eye",
 		title: "Discs that narrow toward the frame's edges, as a fast lens's do"
 	}
-}, T = {
+}, oe = {
 	scale: -100,
 	offset: 100,
 	unit: "%",
 	decimals: 0
-}, ae = (e) => Math.round(T.offset + T.scale * e), oe = (e) => `Near ${ae(e.near)}% · Far ${ae(e.far)}%`, E = {
+}, se = (e) => Math.round(oe.offset + oe.scale * e), ce = (e) => `Near ${se(e.near)}% · Far ${se(e.far)}%`, w = {
 	amount: 0,
 	near: 1,
 	far: .94,
 	shape: 0,
 	boost: 0
-}, D = {
+}, T = {
 	amount: {
 		min: 0,
 		max: 100,
@@ -134,147 +134,159 @@ var y = "lens-blur", b = `${y}.blur`, x = "depth", ne = "method", re = "refine",
 		max: 100,
 		step: 1
 	}
-}, O = (e, t) => typeof e == "number" && Number.isFinite(e) ? e : t;
-function k(e) {
-	let t = Math.min(1, Math.max(0, O(e[C.near], E.near))), n = Math.min(t, Math.max(0, O(e[C.far], E.far)));
+}, E = (e, t) => typeof e == "number" && Number.isFinite(e) ? e : t;
+function D(e) {
+	let t = Math.min(1, Math.max(0, E(e[S.near], w.near))), n = Math.min(t, Math.max(0, E(e[S.far], w.far)));
 	return {
-		amount: Math.min(100, Math.max(0, O(e[C.amount], E.amount))),
+		amount: Math.min(100, Math.max(0, E(e[S.amount], w.amount))),
 		near: t,
 		far: n,
-		shape: Math.min(w.length - 1, Math.max(0, Math.round(O(e[C.shape], E.shape)))),
-		boost: Math.min(100, Math.max(0, O(e[C.boost], E.boost)))
+		shape: Math.min(C.length - 1, Math.max(0, Math.round(E(e[S.shape], w.shape)))),
+		boost: Math.min(100, Math.max(0, E(e[S.boost], w.boost)))
 	};
 }
-function A(e) {
-	let t = e?.[C.method];
+function O(e) {
+	let t = e?.[S.method];
 	return t === "model" || t === "simple" ? t : null;
 }
 //#endregion
+//#region src/problem.ts
+var k = class extends Error {
+	key;
+	values;
+	constructor(e, t = {}) {
+		super(e.replace(/\{(\w+)\}/g, (e, n) => n in t ? String(t[n]) : e)), this.key = e, this.values = t;
+	}
+};
+function le(e, t) {
+	return e instanceof k ? t(e.key, e.values) : e instanceof Error ? e.message : String(e);
+}
+//#endregion
 //#region src/rt.ts
-var j, M;
-function se(e) {
-	M = e, j = e.react;
+var A, j;
+function ue(e) {
+	j = e, A = e.react;
 }
 //#endregion
 //#region src/store.ts
-var ce = .5, le = () => ({
+var de = .5, fe = () => ({
 	busy: null,
 	error: null,
 	hasModel: null,
 	tool: "none",
-	brushSize: M.develop.brush.defaults.size,
-	brushFeather: M.develop.brush.defaults.feather,
-	brushAmount: ce,
+	brushSize: j.develop.brush.defaults.size,
+	brushFeather: j.develop.brush.defaults.feather,
+	brushAmount: de,
 	brushPreview: !1,
 	showDepth: !1,
 	revision: 0
-}), ue = null;
-function N() {
-	return ue ??= M.stores.create()(le), ue;
+}), pe = null;
+function M() {
+	return pe ??= j.stores.create()(fe), pe;
 }
-function de() {
-	ue = null;
+function me() {
+	pe = null;
 }
-function fe(e) {
+function he(e) {
 	return e === "download" ? "Downloading the depth model" : e === "estimate" ? "Estimating depth" : null;
 }
 //#endregion
 //#region src/actions.ts
-var P = null, F = null;
-function pe(e, t) {
-	P = e, F = t;
+var N = null, P = null;
+function ge(e, t) {
+	N = e, P = t;
 }
-function me() {
-	P = null, F = null;
+function _e() {
+	N = null, P = null;
 }
-function I() {
-	if (!P) throw Error("Lens Blur isn't running.");
-	return P;
+function F() {
+	if (!N) throw Error("Lens Blur isn't running.");
+	return N;
 }
-function he() {
-	return P;
+function ve() {
+	return N;
 }
-var ge = (e) => e instanceof Error ? e.message : String(e);
-async function _e() {
-	let e = await I().hasModel();
-	N().setState({ hasModel: e });
+var ye = (e) => le(e, j.i18n.t);
+async function be() {
+	let e = await F().hasModel();
+	M().setState({ hasModel: e });
 }
-async function L(e, t = {}) {
-	let n = N();
+async function I(e, t = {}) {
+	let n = M();
 	if (!n.getState().busy) {
 		n.setState({ error: null });
 		try {
-			e === "model" && !await I().hasModel() && (n.setState({ busy: "download" }), await I().downloadModel(), n.setState({ hasModel: !0 })), n.setState({ busy: "estimate" }), await I().estimateOpen(e, t);
+			e === "model" && !await F().hasModel() && (n.setState({ busy: "download" }), await F().downloadModel(), n.setState({ hasModel: !0 })), n.setState({ busy: "estimate" }), await F().estimateOpen(e, t);
 		} catch (e) {
-			n.setState({ error: ge(e) });
+			n.setState({ error: ye(e) });
 		} finally {
 			n.setState({ busy: null });
 		}
 	}
 }
-var ve = {
+var xe = {
 	size: "brushSize",
 	feather: "brushFeather",
 	opacity: "brushAmount"
 };
-function ye(e, t) {
-	let n = N().getState();
+function Se(e, t) {
+	let n = M().getState();
 	if (n.tool !== "nearer" && n.tool !== "further") return !1;
-	let r = M.develop.brush.step(e, {
+	let r = j.develop.brush.step(e, {
 		size: n.brushSize,
 		feather: n.brushFeather,
 		opacity: n.brushAmount
-	}), i = r && r.key !== "flow" ? ve[r.key] : null;
-	return !r || !i ? !1 : (t && N().setState({ [i]: r.value }), !0);
+	}), i = r && r.key !== "flow" ? xe[r.key] : null;
+	return !r || !i ? !1 : (t && M().setState({ [i]: r.value }), !0);
 }
-function be(e) {
-	N().setState({ tool: e }), e === "none" || !F ? M.develop.setCanvasTool(null) : M.develop.setCanvasTool({
-		overlay: F,
+function Ce(e) {
+	M().setState({ tool: e }), e === "none" || !P ? j.develop.setCanvasTool(null) : j.develop.setCanvasTool({
+		overlay: P,
 		zoomable: !0,
-		onEscape: () => N().setState({ tool: "none" }),
-		onAction: (e) => ye(e, !0),
-		wants: (e) => ye(e, !1)
+		onEscape: () => M().setState({ tool: "none" }),
+		onAction: (e) => Se(e, !0),
+		wants: (e) => Se(e, !1)
 	});
 }
-function xe(e) {
-	N().setState({ showDepth: e }), M.develop.setViewValues(e ? { [C.view]: 1 } : null);
+function we(e) {
+	M().setState({ showDepth: e }), j.develop.setViewValues(e ? { [S.view]: 1 } : null);
 }
-function Se(e, t) {
-	let n = M.stores.useDevelopStore.getState();
+function Te(e, t) {
+	let n = j.stores.useDevelopStore.getState();
 	n.setDynParams({
-		[C.near]: e.near,
-		[C.far]: e.far
-	}), n.commitEdit(t, { detail: oe(e) });
+		[S.near]: e.near,
+		[S.far]: e.far
+	}), n.commitEdit(t, { detail: ce(e) });
 }
-function Ce(e, t) {
-	let n = I().openMap();
+function Ee(e, t) {
+	let n = F().openMap();
 	if (!n) return;
 	let r = .006, i = v(n, e - r, t - r * (n.width / n.height), e + r, t + r * (n.width / n.height)).sort((e, t) => e - t), o = i[Math.floor(i.length / 2)];
 	if (o === void 0) return;
-	let s = k(M.stores.useDevelopStore.getState().paramBag);
-	Se(g(o, Math.max(a, s.near - s.far)), "Lens Blur focus");
+	let s = D(j.stores.useDevelopStore.getState().paramBag);
+	Te(g(o, Math.max(a, s.near - s.far)), "Lens Blur focus");
 }
-function we(e, t, n, r) {
-	let i = I().openMap();
-	i && Se(_(v(i, e, t, n, r)), "Lens Blur focus");
+function De(e, t, n, r) {
+	let i = F().openMap();
+	i && Te(_(v(i, e, t, n, r)), "Lens Blur focus");
 }
-function Te(e) {
-	I().refine(e).catch((e) => N().setState({ error: ge(e) }));
+function Oe(e) {
+	F().refine(e).catch((e) => M().setState({ error: ye(e) }));
 }
-async function Ee(e, t) {
+async function ke(e, t) {
 	try {
-		await I().refine(e, t);
+		await F().refine(e, t);
 	} catch (e) {
-		N().setState({ error: ge(e) });
+		M().setState({ error: ye(e) });
 	}
 }
-function De() {
-	return M.stores.useDevelopStore.getState().paramBag[C.refine];
+function Ae() {
+	return j.stores.useDevelopStore.getState().paramBag[S.refine];
 }
 //#endregion
 //#region src/depth/map.ts
-var Oe = 1024;
-function ke(e, t) {
+var je = 1024;
+function Me(e, t) {
 	let n = new Float32Array(e * t);
 	for (let r = 0; r < t; r++) n.fill(t > 1 ? r / (t - 1) : .5, r * e, (r + 1) * e);
 	return {
@@ -283,7 +295,7 @@ function ke(e, t) {
 		data: n
 	};
 }
-function Ae(e, t, n) {
+function Ne(e, t, n) {
 	let r = new Float32Array(t * n), i = e.width / t, a = e.height / n;
 	for (let o = 0; o < n; o++) {
 		let n = Math.min(e.height - 1, Math.max(0, (o + .5) * a - .5)), s = Math.floor(n), c = Math.min(e.height - 1, s + 1), l = n - s;
@@ -298,14 +310,14 @@ function Ae(e, t, n) {
 		data: r
 	};
 }
-function je(e, t) {
-	let n = Math.min(1, Oe / Math.max(e, t));
+function Pe(e, t) {
+	let n = Math.min(1, je / Math.max(e, t));
 	return {
 		width: Math.max(1, Math.round(e * n)),
 		height: Math.max(1, Math.round(t * n))
 	};
 }
-function Me(e) {
+function Fe(e) {
 	let t = new Float32Array(e.data.length);
 	for (let n = 0; n < t.length; n++) t[n] = .5 + .5 * Math.min(1, Math.max(0, e.data[n]));
 	return {
@@ -318,37 +330,37 @@ function Me(e) {
 }
 //#endregion
 //#region src/depth/depth-worker.ts?worker&inline
-var Ne = "(function(){function e(e,t,n){let r=new Float32Array(t*n),i=e.width/t,a=e.height/n;for(let o=0;o<n;o++){let n=Math.min(e.height-1,Math.max(0,(o+.5)*a-.5)),s=Math.floor(n),c=Math.min(e.height-1,s+1),l=n-s;for(let n=0;n<t;n++){let a=Math.min(e.width-1,Math.max(0,(n+.5)*i-.5)),u=Math.floor(a),d=Math.min(e.width-1,u+1),f=a-u,p=e.data[s*e.width+u]*(1-f)+e.data[s*e.width+d]*f,m=e.data[c*e.width+u]*(1-f)+e.data[c*e.width+d]*f;r[o*t+n]=p*(1-l)+m*l}}return{width:t,height:n,data:r}}function t(e){let t=Float32Array.from(e).sort(),n=t[Math.floor(.01*(t.length-1))]??0,r=t[Math.floor(.99*(t.length-1))]??1,i=r-n>1e-6?r-n:1,a=new Float32Array(e.length);for(let t=0;t<e.length;t++)a[t]=Math.min(1,Math.max(0,(e[t]-n)/i));return a}function n(e,t){let n=Math.min(1,1024/Math.max(e,t));return{width:Math.max(1,Math.round(e*n)),height:Math.max(1,Math.round(t*n))}}let r=[.485,.456,.406],i=[.229,.224,.225],a=e=>Math.max(14,Math.round(e/14)*14);function o(e,t){let n=518/Math.min(e,t);return Math.max(e,t)*n>924&&(n=924/Math.max(e,t)),{width:a(e*n),height:a(t*n)}}function s(t,n,a){let s=o(n,a),c=s.width*s.height,l=new Float32Array(3*c);for(let o=0;o<3;o++){let u={width:n,height:a,data:new Float32Array(n*a)};for(let e=0;e<n*a;e++)u.data[e]=t[4*e+o]/255;let d=e(u,s.width,s.height);for(let e=0;e<c;e++)l[o*c+e]=(d.data[e]-r[o])/i[o]}return{data:l,...s}}function c(r,i,a,o,s){let c=n(o,s);return e({width:i,height:a,data:t(r)},c.width,c.height)}let l=null,u=null,d=(e,t=[])=>postMessage(e,{transfer:t}),f=e=>e instanceof Error?e.message:String(e);async function p(e){l=await import(\n/* @vite-ignore */\ne.ortUrl),l.env.wasm.wasmPaths=e.wasmBase,l.env.wasm.proxy=!1,l.env.wasm.numThreads=e.threads,l.env.wasm.initTimeout=e.initTimeoutMs,u=await l.InferenceSession.create(new Uint8Array(e.model),{executionProviders:[`wasm`]})}async function m(e){if(!l||!u)throw Error(`the depth model isn't loaded`);let t=s(e.rgba,e.width,e.height),n=new l.Tensor(`float32`,t.data,[1,3,t.height,t.width]),r=(await u.run({[u.inputNames[0]]:n}))[u.outputNames[0]],[i,a]=r.dims.slice(-2),o=c(Float32Array.from(r.data),a,i,e.width,e.height);d({kind:`depth`,id:e.id,width:o.width,height:o.height,data:o.data},[o.data.buffer])}onmessage=e=>{let t=e.data;t.kind===`init`?p(t).then(()=>d({kind:`ready`}),e=>d({kind:`error`,message:f(e)})):m(t).catch(e=>d({kind:`error`,id:t.id,message:f(e)}))}})();\n//# sourceMappingURL=depth-worker-hJqgqJQ4.js.map", Pe = typeof self < "u" && self.Blob && new Blob(["(self.URL || self.webkitURL).revokeObjectURL(self.location.href);", Ne], { type: "text/javascript;charset=utf-8" });
-function Fe(e) {
+var Ie = "(function(){function e(e,t,n){let r=new Float32Array(t*n),i=e.width/t,a=e.height/n;for(let o=0;o<n;o++){let n=Math.min(e.height-1,Math.max(0,(o+.5)*a-.5)),s=Math.floor(n),c=Math.min(e.height-1,s+1),l=n-s;for(let n=0;n<t;n++){let a=Math.min(e.width-1,Math.max(0,(n+.5)*i-.5)),u=Math.floor(a),d=Math.min(e.width-1,u+1),f=a-u,p=e.data[s*e.width+u]*(1-f)+e.data[s*e.width+d]*f,m=e.data[c*e.width+u]*(1-f)+e.data[c*e.width+d]*f;r[o*t+n]=p*(1-l)+m*l}}return{width:t,height:n,data:r}}function t(e){let t=Float32Array.from(e).sort(),n=t[Math.floor(.01*(t.length-1))]??0,r=t[Math.floor(.99*(t.length-1))]??1,i=r-n>1e-6?r-n:1,a=new Float32Array(e.length);for(let t=0;t<e.length;t++)a[t]=Math.min(1,Math.max(0,(e[t]-n)/i));return a}function n(e,t){let n=Math.min(1,1024/Math.max(e,t));return{width:Math.max(1,Math.round(e*n)),height:Math.max(1,Math.round(t*n))}}let r=[.485,.456,.406],i=[.229,.224,.225],a=e=>Math.max(14,Math.round(e/14)*14);function o(e,t){let n=518/Math.min(e,t);return Math.max(e,t)*n>924&&(n=924/Math.max(e,t)),{width:a(e*n),height:a(t*n)}}function s(t,n,a){let s=o(n,a),c=s.width*s.height,l=new Float32Array(3*c);for(let o=0;o<3;o++){let u={width:n,height:a,data:new Float32Array(n*a)};for(let e=0;e<n*a;e++)u.data[e]=t[4*e+o]/255;let d=e(u,s.width,s.height);for(let e=0;e<c;e++)l[o*c+e]=(d.data[e]-r[o])/i[o]}return{data:l,...s}}function c(r,i,a,o,s){let c=n(o,s);return e({width:i,height:a,data:t(r)},c.width,c.height)}let l=null,u=null,d=(e,t=[])=>postMessage(e,{transfer:t}),f=e=>e instanceof Error?e.message:String(e);async function p(e){l=await import(\n/* @vite-ignore */\ne.ortUrl),l.env.wasm.wasmPaths=e.wasmBase,l.env.wasm.proxy=!1,l.env.wasm.numThreads=e.threads,l.env.wasm.initTimeout=e.initTimeoutMs,u=await l.InferenceSession.create(new Uint8Array(e.model),{executionProviders:[`wasm`]})}async function m(e){if(!l||!u)throw Error(`the depth model isn't loaded`);let t=s(e.rgba,e.width,e.height),n=new l.Tensor(`float32`,t.data,[1,3,t.height,t.width]),r=(await u.run({[u.inputNames[0]]:n}))[u.outputNames[0]],[i,a]=r.dims.slice(-2),o=c(Float32Array.from(r.data),a,i,e.width,e.height);d({kind:`depth`,id:e.id,width:o.width,height:o.height,data:o.data},[o.data.buffer])}onmessage=e=>{let t=e.data;t.kind===`init`?p(t).then(()=>d({kind:`ready`}),e=>d({kind:`error`,message:f(e)})):m(t).catch(e=>d({kind:`error`,id:t.id,message:f(e)}))}})();\n//# sourceMappingURL=depth-worker-hJqgqJQ4.js.map", Le = typeof self < "u" && self.Blob && new Blob(["(self.URL || self.webkitURL).revokeObjectURL(self.location.href);", Ie], { type: "text/javascript;charset=utf-8" });
+function Re(e) {
 	let t;
 	try {
-		if (t = Pe && (self.URL || self.webkitURL).createObjectURL(Pe), !t) throw "";
+		if (t = Le && (self.URL || self.webkitURL).createObjectURL(Le), !t) throw "";
 		let n = new Worker(t, { name: e?.name });
 		return n.addEventListener("error", () => {
 			(self.URL || self.webkitURL).revokeObjectURL(t);
 		}), n;
 	} catch {
-		return new Worker("data:text/javascript;charset=utf-8," + encodeURIComponent(Ne), { name: e?.name });
+		return new Worker("data:text/javascript;charset=utf-8," + encodeURIComponent(Ie), { name: e?.name });
 	}
 }
 //#endregion
 //#region src/depth/estimator.ts
-function Ie(e) {
-	let t = je(e.width, e.height);
-	return ke(t.width, t.height);
+function ze(e) {
+	let t = Pe(e.width, e.height);
+	return Me(t.width, t.height);
 }
-function Le(e, t) {
-	let n = je(t.width, t.height);
-	return e.width === n.width && e.height === n.height ? e : Ae(e, n.width, n.height);
+function Be(e, t) {
+	let n = Pe(t.width, t.height);
+	return e.width === n.width && e.height === n.height ? e : Ne(e, n.width, n.height);
 }
-function Re() {
+function Ve() {
 	return typeof crossOriginIsolated > "u" || !crossOriginIsolated ? 1 : Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
 }
-var ze = {
+var He = {
 	initMs: 6e4,
 	runMs: 18e4,
 	idleMs: 6e4
-}, R = (e) => Error(e), Be = class {
+}, Ue = (e) => e.message ? new k("The depth model's worker stopped: {reason}", { reason: e.message }) : new k("The depth model's worker stopped: unknown error"), We = class {
 	options;
 	worker = null;
 	starting = null;
@@ -358,10 +370,10 @@ var ze = {
 	open;
 	times;
 	constructor(e) {
-		this.options = e, this.open = e.open ?? (() => new Fe({ name: "Lens Blur depth" })), this.times = e.times ?? ze;
+		this.options = e, this.open = e.open ?? (() => new Re({ name: "Lens Blur depth" })), this.times = e.times ?? He;
 	}
 	async startWith(e) {
-		let t = await this.options.loadModel(), n = this.open(), r = M.assetUrl("dist/ort/ort.wasm.min.mjs"), i = {
+		let t = await this.options.loadModel(), n = this.open(), r = j.assetUrl("dist/ort/ort.wasm.min.mjs"), i = {
 			kind: "init",
 			ortUrl: r,
 			wasmBase: new URL(".", r).href,
@@ -371,11 +383,11 @@ var ze = {
 		};
 		try {
 			return await new Promise((e, r) => {
-				let a = setTimeout(() => r(R("The depth model took too long to load.")), this.times.initMs + 5e3);
+				let a = setTimeout(() => r(new k("The depth model took too long to load.")), this.times.initMs + 5e3);
 				n.onmessage = ({ data: t }) => {
-					clearTimeout(a), t.kind === "ready" ? e() : r(R(`The depth model wouldn't load: ${t.kind === "error" ? t.message : "no answer"}`));
+					clearTimeout(a), t.kind === "ready" ? e() : r(t.kind === "error" ? new k("The depth model wouldn't load: {reason}", { reason: t.message }) : new k("The depth model wouldn't load: no answer"));
 				}, n.onerror = (e) => {
-					clearTimeout(a), r(R(`The depth model's worker stopped: ${e.message || "unknown error"}`));
+					clearTimeout(a), r(Ue(e));
 				}, n.postMessage(i, [t]);
 			}), n;
 		} catch (e) {
@@ -384,23 +396,23 @@ var ze = {
 	}
 	ready() {
 		if (this.worker) return Promise.resolve(this.worker);
-		let e = this.options.threads ?? Re();
+		let e = this.options.threads ?? Ve();
 		return this.starting ??= this.startWith(e).catch((t) => e > 1 ? this.startWith(1) : Promise.reject(t)).then((e) => this.worker = e).finally(() => this.starting = null), this.starting;
 	}
 	run(e, t) {
 		let n = this.next++, r = t.data.slice();
 		return new Promise((i, a) => {
 			let o = setTimeout(() => {
-				this.stop(), a(R("The depth estimate took too long and was stopped."));
+				this.stop(), a(new k("The depth estimate took too long and was stopped."));
 			}, this.times.runMs);
 			e.onmessage = ({ data: e }) => {
 				e.kind !== "ready" && e.id === n && (clearTimeout(o), e.kind === "depth" ? i({
 					width: e.width,
 					height: e.height,
 					data: e.data
-				}) : a(R(`The depth estimate failed: ${e.message}`)));
+				}) : a(new k("The depth estimate failed: {reason}", { reason: e.message })));
 			}, e.onerror = (e) => {
-				clearTimeout(o), this.stop(), a(R(`The depth model's worker stopped: ${e.message || "unknown error"}`));
+				clearTimeout(o), this.stop(), a(Ue(e));
 			};
 			let s = {
 				kind: "run",
@@ -429,43 +441,43 @@ var ze = {
 	dispose() {
 		this.idle && clearTimeout(this.idle), this.stop();
 	}
-}, z = {
+}, L = {
 	url: "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx/model_quantized.onnx",
 	sha256: "fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d",
 	bytes: 27258801
-}, Ve = 9e5;
-async function He(e) {
+}, Ge = 9e5;
+async function Ke(e) {
 	let t = new Uint8Array(await crypto.subtle.digest("SHA-256", e));
 	return Array.from(t, (e) => e.toString(16).padStart(2, "0")).join("");
 }
-async function Ue(e, t) {
+async function qe(e, t) {
 	let n;
 	try {
-		n = await e.fetch(z.url, { timeoutMs: Ve });
+		n = await e.fetch(L.url, { timeoutMs: Ge });
 	} catch (e) {
-		throw Error(`The depth model couldn't be downloaded: ${e instanceof Error ? e.message : String(e)}`);
+		throw new k("The depth model couldn't be downloaded: {reason}", { reason: e instanceof Error ? e.message : String(e) });
 	}
-	if (!n.ok) throw Error(`The depth model couldn't be downloaded (the server answered ${n.status}).`);
+	if (!n.ok) throw new k("The depth model couldn't be downloaded (the server answered {status}).", { status: n.status });
 	let r = await n.arrayBuffer();
-	if (await He(r) !== z.sha256) throw Error("The downloaded depth model isn't the expected file, so it wasn't used.");
-	await t.putModel(z.sha256, r);
+	if (await Ke(r) !== L.sha256) throw new k("The downloaded depth model isn't the expected file, so it wasn't used.");
+	await t.putModel(L.sha256, r);
 }
-async function We(e) {
-	let t = await e.getModel(z.sha256);
-	if (!t) throw Error("Lens Blur's depth model isn't downloaded yet: choose Estimate depth in its panel.");
-	if (await He(t) !== z.sha256) throw await e.deleteModel(z.sha256), Error("Lens Blur's kept depth model was damaged and has been removed: choose Estimate depth to download it again.");
+async function Je(e) {
+	let t = await e.getModel(L.sha256);
+	if (!t) throw new k("Lens Blur's depth model isn't downloaded yet: choose Estimate depth in its panel.");
+	if (await Ke(t) !== L.sha256) throw await e.deleteModel(L.sha256), new k("Lens Blur's kept depth model was damaged and has been removed: choose Estimate depth to download it again.");
 	return t;
 }
 //#endregion
 //#region src/depth/strokes.ts
-var Ge = .25, Ke = (e) => typeof e == "number" && Number.isFinite(e);
-function B(e) {
+var Ye = .25, Xe = (e) => typeof e == "number" && Number.isFinite(e);
+function R(e) {
 	if (!Array.isArray(e)) return [];
 	let t = [];
 	for (let n of e) {
 		if (typeof n != "object" || !n) continue;
 		let { dir: e, amount: r, feather: i, dabs: a } = n;
-		(e === 1 || e === -1) && Ke(r) && Ke(i) && Array.isArray(a) && a.length % 3 == 0 && a.every(Ke) && t.push({
+		(e === 1 || e === -1) && Xe(r) && Xe(i) && Array.isArray(a) && a.length % 3 == 0 && a.every(Xe) && t.push({
 			dir: e,
 			amount: Math.min(1, Math.max(0, r)),
 			feather: Math.min(1, Math.max(0, i)),
@@ -474,14 +486,14 @@ function B(e) {
 	}
 	return t;
 }
-function qe(e, t) {
+function Ze(e, t) {
 	if (e >= 1) return 0;
 	let n = 1 - t;
 	if (e <= n) return 1;
 	let r = (e - n) / (1 - n);
 	return 1 - r * r * (3 - 2 * r);
 }
-function V(e, t) {
+function z(e, t) {
 	if (t.length === 0) return e;
 	let { width: n, height: r } = e, i = Float32Array.from(e.data), a = new Float32Array(n * r);
 	for (let e of t) {
@@ -491,11 +503,11 @@ function V(e, t) {
 			let l = e.dabs[i] * n - .5, u = e.dabs[i + 1] * r - .5, d = Math.max(.5, e.dabs[i + 2] * r), f = Math.max(0, Math.floor(l - d)), p = Math.min(n - 1, Math.ceil(l + d)), m = Math.max(0, Math.floor(u - d)), h = Math.min(r - 1, Math.ceil(u + d));
 			t = Math.min(t, f), o = Math.min(o, m), s = Math.max(s, p), c = Math.max(c, h);
 			for (let t = m; t <= h; t++) for (let r = f; r <= p; r++) {
-				let i = qe(Math.hypot(r - l, t - u) / d, e.feather), o = t * n + r;
+				let i = Ze(Math.hypot(r - l, t - u) / d, e.feather), o = t * n + r;
 				i > a[o] && (a[o] = i);
 			}
 		}
-		let l = e.dir * e.amount * Ge;
+		let l = e.dir * e.amount * Ye;
 		for (let e = o; e <= c; e++) for (let r = t; r <= s; r++) {
 			let t = e * n + r;
 			a[t] > 0 && (i[t] = Math.min(1, Math.max(0, i[t] + l * a[t])));
@@ -507,26 +519,26 @@ function V(e, t) {
 		data: i
 	};
 }
-function Je(e) {
+function Qe(e) {
 	let t = 2166136261;
 	for (let n = 0; n < e.length; n++) t ^= e.charCodeAt(n), t = Math.imul(t, 16777619);
 	return (t >>> 0).toString(36);
 }
-var Ye = (e) => Math.round(e * 1e5) / 1e5, Xe = "depth-model", Ze = 826557004, H = 16, Qe = (e) => parseInt(Je(e), 36) >>> 0;
-function $e(e, t) {
-	let n = new Uint8Array(H + 2 * e.data.length), r = new DataView(n.buffer);
-	r.setUint32(0, Ze, !0), r.setUint16(4, e.width, !0), r.setUint16(6, e.height, !0), r.setUint32(8, Qe(t), !0);
-	for (let t = 0; t < e.data.length; t++) r.setUint16(H + 2 * t, Math.round(Math.min(1, Math.max(0, e.data[t])) * 65535), !0);
+var $e = (e) => Math.round(e * 1e5) / 1e5, et = "depth-model", tt = 826557004, B = 16, nt = (e) => parseInt(Qe(e), 36) >>> 0;
+function rt(e, t) {
+	let n = new Uint8Array(B + 2 * e.data.length), r = new DataView(n.buffer);
+	r.setUint32(0, tt, !0), r.setUint16(4, e.width, !0), r.setUint16(6, e.height, !0), r.setUint32(8, nt(t), !0);
+	for (let t = 0; t < e.data.length; t++) r.setUint16(B + 2 * t, Math.round(Math.min(1, Math.max(0, e.data[t])) * 65535), !0);
 	return n;
 }
-function et(e, t) {
-	if (!e || e.byteLength < H) return null;
+function it(e, t) {
+	if (!e || e.byteLength < B) return null;
 	let n = new DataView(e.buffer, e.byteOffset, e.byteLength);
-	if (n.getUint32(0, !0) !== Ze || n.getUint32(8, !0) !== Qe(t)) return null;
+	if (n.getUint32(0, !0) !== tt || n.getUint32(8, !0) !== nt(t)) return null;
 	let r = n.getUint16(4, !0), i = n.getUint16(6, !0);
-	if (r === 0 || i === 0 || e.byteLength !== H + 2 * r * i) return null;
+	if (r === 0 || i === 0 || e.byteLength !== B + 2 * r * i) return null;
 	let a = new Float32Array(r * i);
-	for (let e = 0; e < a.length; e++) a[e] = n.getUint16(H + 2 * e, !0) / 65535;
+	for (let e = 0; e < a.length; e++) a[e] = n.getUint16(B + 2 * e, !0) / 65535;
 	return {
 		width: r,
 		height: i,
@@ -535,17 +547,17 @@ function et(e, t) {
 }
 //#endregion
 //#region src/controller.ts
-function U(e) {
+function V(e) {
 	return `${e.copyOf ?? e.id}|${e.relPath}|${e.fileSize}|${e.rotation ?? 0}`;
 }
-var tt = (e, t, n) => `${e}|${t}|${JSON.stringify(n)}`, nt = 6, rt = "Lens Blur has no depth for this photo yet: open it in Develop to estimate it.", it = class extends Error {
+var at = (e, t, n) => `${e}|${t}|${JSON.stringify(n)}`, ot = 6, st = "Lens Blur has no depth for this photo yet: open it in Develop to estimate it.", ct = class extends Error {
 	constructor() {
 		super("The photo is still loading.");
 	}
-}, at = {
+}, lt = {
 	model: "Estimated",
 	simple: "Simple"
-}, ot = class {
+}, ut = class {
 	host;
 	store;
 	makeEstimator;
@@ -559,7 +571,7 @@ var tt = (e, t, n) => `${e}|${t}|${JSON.stringify(n)}`, nt = 6, rt = "Lens Blur 
 	version = 0;
 	syncing = null;
 	syncAgain = !1;
-	constructor(e, t, n = (e) => new Be({ loadModel: e })) {
+	constructor(e, t, n = (e) => new We({ loadModel: e })) {
 		this.host = e, this.store = t, this.makeEstimator = n;
 	}
 	onChange(e) {
@@ -572,16 +584,16 @@ var tt = (e, t, n) => `${e}|${t}|${JSON.stringify(n)}`, nt = 6, rt = "Lens Blur 
 		for (let e of this.listeners) e();
 	}
 	hasModel() {
-		return this.store.hasModel(z.sha256).catch(() => !1);
+		return this.store.hasModel(L.sha256).catch(() => !1);
 	}
 	downloadModel() {
-		return Ue(this.host.network, this.store);
+		return qe(this.host.network, this.store);
 	}
 	remember(e, t) {
-		for (this.bases.delete(e), this.bases.set(e, t); this.bases.size > nt;) this.bases.delete(this.bases.keys().next().value);
+		for (this.bases.delete(e), this.bases.set(e, t); this.bases.size > ot;) this.bases.delete(this.bases.keys().next().value);
 	}
 	base(e, t, n, r = !1) {
-		let i = `${t}|${U(e)}`, a = this.bases.get(i);
+		let i = `${t}|${V(e)}`, a = this.bases.get(i);
 		if (a) return this.remember(i, a), Promise.resolve(a);
 		let o = `${i}|${r}`, s = this.making.get(o);
 		if (s) return s;
@@ -593,40 +605,40 @@ var tt = (e, t, n) => `${e}|${t}|${JSON.stringify(n)}`, nt = 6, rt = "Lens Blur 
 	async make(e, t, n, r) {
 		let i = e.id === this.host.openPhotoId();
 		if (t === "simple") {
-			if (i && !n && !r) throw new it();
+			if (i && !n && !r) throw new ct();
 			let t = n ?? await this.host.renderPixels(e.id);
-			if (!t) throw Error("Lens Blur couldn't read the photo to make its depth.");
-			return Ie(t);
+			if (!t) throw new k("Lens Blur couldn't read the photo to make its depth.");
+			return ze(t);
 		}
-		let a = U(e);
+		let a = V(e);
 		for (let t of e.copyOf ? [e.id, e.copyOf] : [e.id]) {
-			let n = et(await this.host.photoData(Xe, t).catch(() => null), a);
+			let n = it(await this.host.photoData(et, t).catch(() => null), a);
 			if (n) return t === e.id && this.kept.add(`${e.id}|${a}`), n;
 		}
-		if (!n) throw i ? new it() : /* @__PURE__ */ Error(rt);
-		if (!await this.hasModel()) throw Error("Lens Blur's depth model isn't downloaded yet: choose Estimate depth in its panel.");
-		return this.estimator ??= this.makeEstimator(() => We(this.store)), Le(await this.estimator.estimate(n), n);
+		if (!n) throw i ? new ct() : new k(st);
+		if (!await this.hasModel()) throw new k("Lens Blur's depth model isn't downloaded yet: choose Estimate depth in its panel.");
+		return this.estimator ??= this.makeEstimator(() => Je(this.store)), Be(await this.estimator.estimate(n), n);
 	}
 	provide = async (e, t) => {
 		let n = this.host.photo(e);
 		if (!n) return null;
-		let r = e === this.host.openPhotoId(), i = r ? this.host.openBag() : await this.host.savedBag(e), a = A(i);
+		let r = e === this.host.openPhotoId(), i = r ? this.host.openBag() : await this.host.savedBag(e), a = O(i);
 		if (!a) {
-			if (k(i ?? {}).amount >= .5) throw Error(rt);
+			if (D(i ?? {}).amount >= .5) throw new k(st);
 			return null;
 		}
 		let o = await this.base(n, a, r ? this.host.sourcePixels() : null, !0);
-		return t.aborted ? null : Me(V(o, B(i?.[C.refine])));
+		return t.aborted ? null : Fe(z(o, R(i?.[S.refine])));
 	};
 	async depthOf(e) {
 		let t = this.host.photo(e);
 		if (!t) return null;
-		let n = e === this.host.openPhotoId(), r = n ? this.host.openBag() : await this.host.savedBag(e), i = A(r);
+		let n = e === this.host.openPhotoId(), r = n ? this.host.openBag() : await this.host.savedBag(e), i = O(r);
 		if (!i) return null;
-		let a = B(r?.[C.refine]), o = this.shown;
-		if (n && o?.photoId === e && o.sig === tt(i, U(t), a)) return o.map;
+		let a = R(r?.[S.refine]), o = this.shown;
+		if (n && o?.photoId === e && o.sig === at(i, V(t), a)) return o.map;
 		try {
-			return V(await this.base(t, i, n ? this.host.sourcePixels() : null), a);
+			return z(await this.base(t, i, n ? this.host.sourcePixels() : null), a);
 		} catch {
 			return null;
 		}
@@ -638,9 +650,9 @@ var tt = (e, t, n) => `${e}|${t}|${JSON.stringify(n)}`, nt = 6, rt = "Lens Blur 
 				try {
 					await this.syncOnce();
 				} catch (e) {
-					if (e instanceof it) continue;
+					if (e instanceof ct) continue;
 					let t = e instanceof Error ? e.message : String(e);
-					for (let e of this.errorListeners) e(t);
+					for (let n of this.errorListeners) n(t, e);
 				}
 			}
 			this.syncing = null;
@@ -649,51 +661,51 @@ var tt = (e, t, n) => `${e}|${t}|${JSON.stringify(n)}`, nt = 6, rt = "Lens Blur 
 	async syncOnce() {
 		let e = this.host.openPhotoId();
 		this.shown && this.shown.photoId !== e && (this.host.setTexture(this.shown.photoId, null), this.shown = null, this.changed());
-		let t = e ? this.host.photo(e) : void 0, n = this.host.openBag(), r = A(n);
+		let t = e ? this.host.photo(e) : void 0, n = this.host.openBag(), r = O(n);
 		if (!t || !r) {
 			this.shown && (this.host.setTexture(this.shown.photoId, null), this.shown = null, this.changed());
 			return;
 		}
-		let i = B(n[C.refine]), a = U(t), o = tt(r, a, i);
+		let i = R(n[S.refine]), a = V(t), o = at(r, a, i);
 		if (this.shown?.sig === o) return;
 		let s = await this.base(t, r, this.host.sourcePixels());
 		if (this.host.openPhotoId() !== t.id) return;
-		let c = V(s, i);
+		let c = z(s, i);
 		this.host.setTexture(t.id, {
-			...Me(c),
+			...Fe(c),
 			version: ++this.version
 		}), this.shown = {
 			photoId: t.id,
 			sig: o,
 			map: c
-		}, r === "model" && !this.kept.has(`${t.id}|${a}`) && (this.host.putOpenPhotoData(Xe, $e(s, a)), this.kept.add(`${t.id}|${a}`)), this.changed();
+		}, r === "model" && !this.kept.has(`${t.id}|${a}`) && (this.host.putOpenPhotoData(et, rt(s, a)), this.kept.add(`${t.id}|${a}`)), this.changed();
 	}
 	openPhoto() {
 		let e = this.host.openPhotoId(), t = e ? this.host.photo(e) : void 0;
-		if (!t) throw Error("Open a photo in Develop first.");
+		if (!t) throw new k("Open a photo in Develop first.");
 		return t;
 	}
 	openMethod() {
-		return A(this.host.openBag());
+		return O(this.host.openBag());
 	}
 	async estimateOpen(e, { startBlur: t = !0 } = {}) {
 		let n = this.openPhoto(), r = this.host.sourcePixels();
-		if (!r) throw Error("The photo is still loading: try again in a moment.");
+		if (!r) throw new k("The photo is still loading: try again in a moment.");
 		let i = await this.base(n, e, r);
 		if (this.host.openPhotoId() !== n.id) return;
-		let a = this.host.openBag(), o = { [C.method]: e }, s = `${at[e]} depth`;
-		if (t && k(a).amount === 0) {
-			let e = ee(V(i, B(a[C.refine])));
+		let a = this.host.openBag(), o = { [S.method]: e }, s = `${lt[e]} depth`;
+		if (t && D(a).amount === 0) {
+			let e = ee(z(i, R(a[S.refine])));
 			Object.assign(o, {
-				[C.amount]: 50,
-				[C.near]: e.near,
-				[C.far]: e.far
-			}), s += ` · Blur 50% · ${oe(e)}`;
+				[S.amount]: 50,
+				[S.near]: e.near,
+				[S.far]: e.far
+			}), s += ` · Blur 50% · ${ce(e)}`;
 		}
 		this.host.setBag(o), await this.host.commit("Lens Blur depth", s);
 	}
 	async refine(e, t) {
-		this.openPhoto(), this.host.setBag({ [C.refine]: e.length > 0 ? e : void 0 }), t && await this.host.commit(t);
+		this.openPhoto(), this.host.setBag({ [S.refine]: e.length > 0 ? e : void 0 }), t && await this.host.commit(t);
 	}
 	openMap() {
 		return this.shown && this.shown.photoId === this.host.openPhotoId() ? this.shown.map : null;
@@ -705,32 +717,32 @@ var tt = (e, t, n) => `${e}|${t}|${JSON.stringify(n)}`, nt = 6, rt = "Lens Blur 
 	dispose() {
 		this.shown && this.host.setTexture(this.shown.photoId, null), this.estimator?.dispose(), this.estimator = null, this.listeners.clear(), this.errorListeners.clear(), this.bases.clear(), this.shown = null;
 	}
-}, st = "depth", W = Object.freeze({
+}, dt = "depth", H = Object.freeze({
 	far: 0,
 	near: 1,
 	farFalloff: .1,
 	nearFalloff: .1
-}), ct = .1, lt = .006, G = (e, t) => typeof e == "number" && Number.isFinite(e) ? Math.min(1, Math.max(0, e)) : t;
-function K(e) {
-	let t = G(e.near, W.near), n = {
-		far: Math.min(t, G(e.far, W.far)),
+}), ft = .1, pt = .006, U = (e, t) => typeof e == "number" && Number.isFinite(e) ? Math.min(1, Math.max(0, e)) : t;
+function W(e) {
+	let t = U(e.near, H.near), n = {
+		far: Math.min(t, U(e.far, H.far)),
 		near: t,
-		farFalloff: G(e.farFalloff, W.farFalloff),
-		nearFalloff: G(e.nearFalloff, W.nearFalloff)
+		farFalloff: U(e.farFalloff, H.farFalloff),
+		nearFalloff: U(e.nearFalloff, H.nearFalloff)
 	}, r = e.pick;
 	return typeof r?.u == "number" && typeof r.v == "number" && Number.isFinite(r.u) && Number.isFinite(r.v) && (n.pick = {
 		u: r.u,
 		v: r.v
 	}), n;
 }
-function ut(e, t, n) {
+function mt(e, t, n) {
 	let r = Math.min(1, Math.max(0, (n - e) / (t - e)));
 	return r * r * (3 - 2 * r);
 }
-function dt(e, t) {
+function ht(e, t) {
 	let n = Math.max(t.farFalloff, 1e-4), r = Math.max(t.nearFalloff, 1e-4), i = new Uint8Array(e.data.length);
 	for (let a = 0; a < i.length; a++) {
-		let o = e.data[a], s = ut(t.far - n, t.far, o) * (1 - ut(t.near, t.near + r, o));
+		let o = e.data[a], s = mt(t.far - n, t.far, o) * (1 - mt(t.near, t.near + r, o));
 		i[a] = Math.round(s * 255);
 	}
 	return {
@@ -739,8 +751,8 @@ function dt(e, t) {
 		data: i
 	};
 }
-function ft(e, t, n) {
-	let r = lt * (e.width / e.height), i = v(e, n.u - lt, n.v - r, n.u + lt, n.v + r).sort((e, t) => e - t), a = i[Math.floor(i.length / 2)];
+function gt(e, t, n) {
+	let r = pt * (e.width / e.height), i = v(e, n.u - pt, n.v - r, n.u + pt, n.v + r).sort((e, t) => e - t), a = i[Math.floor(i.length / 2)];
 	if (a === void 0) return t;
 	let o = {
 		u: n.u,
@@ -752,7 +764,7 @@ function ft(e, t, n) {
 		near: Math.max(t.near, h(a)),
 		pick: o
 	};
-	let s = t.near - t.far, c = g(a, s >= .999 ? ct : s);
+	let s = t.near - t.far, c = g(a, s >= .999 ? ft : s);
 	return {
 		...t,
 		far: c.far,
@@ -762,134 +774,134 @@ function ft(e, t, n) {
 }
 //#endregion
 //#region src/DepthRangeControls.tsx
-var q = {
+var G = {
 	estimate: "Estimate how far away each part of the photo is, for this mask. The first time, this downloads the depth model (Depth Anything V2 Small, about 27 MB) and keeps it.",
 	far: "The farthest depth the mask takes in. Click the photo to centre the range on what you clicked; Shift-click to widen it.",
 	near: "The nearest depth the mask takes in.",
 	farFalloff: "How gradually the mask fades out beyond its far edge.",
 	nearFalloff: "How gradually the mask fades out in front of its near edge."
-}, J = (e) => Math.round(e * 100);
-function pt({ values: e, setValues: t, commit: n }) {
-	let { Slider: r } = M.components, { Button: i, ProgressBar: a, Stack: o, Text: s } = M.ui, c = M.stores.useDevelopStore((e) => A(e.paramBag)), l = N()();
+}, K = (e) => Math.round(e * 100);
+function _t({ values: e, setValues: t, commit: n }) {
+	let { Slider: r } = j.components, { Button: i, ProgressBar: a, Stack: o, Text: s } = j.ui, c = j.stores.useDevelopStore((e) => O(e.paramBag)), l = M()(), u = j.i18n.useT();
 	if (!c) {
-		let e = fe(l.busy);
-		return /* @__PURE__ */ j.createElement(o, { gap: 6 }, /* @__PURE__ */ j.createElement(i, {
+		let e = he(l.busy);
+		return /* @__PURE__ */ A.createElement(o, { gap: 6 }, /* @__PURE__ */ A.createElement(i, {
 			variant: "primary",
 			size: "sm",
-			title: q.estimate,
+			title: u(G.estimate),
 			disabled: !!l.busy,
-			onClick: () => void L("model", { startBlur: !1 })
-		}, "Estimate depth"), e && /* @__PURE__ */ j.createElement(a, { indeterminate: !0 }), l.error && /* @__PURE__ */ j.createElement(s, { tone: "secondary" }, l.error));
+			onClick: () => void I("model", { startBlur: !1 })
+		}, u("Estimate depth")), e && /* @__PURE__ */ A.createElement(a, { indeterminate: !0 }), l.error && /* @__PURE__ */ A.createElement(s, { tone: "secondary" }, l.error));
 	}
-	let u = K(e), d = (e) => t(e), f = () => n("Depth Range");
-	return /* @__PURE__ */ j.createElement(o, { gap: 2 }, /* @__PURE__ */ j.createElement(r, {
-		label: "Far",
-		title: q.far,
-		value: J(u.far),
+	let d = W(e), f = (e) => t(e), p = () => n("Depth Range");
+	return /* @__PURE__ */ A.createElement(o, { gap: 2 }, /* @__PURE__ */ A.createElement(r, {
+		label: u("Far"),
+		title: u(G.far),
+		value: K(d.far),
 		min: 0,
 		max: 100,
 		step: 1,
-		defaultValue: J(W.far),
-		onChange: (e) => d({ far: Math.min(e / 100, u.near) }),
-		onCommit: f
-	}), /* @__PURE__ */ j.createElement(r, {
-		label: "Near",
-		title: q.near,
-		value: J(u.near),
+		defaultValue: K(H.far),
+		onChange: (e) => f({ far: Math.min(e / 100, d.near) }),
+		onCommit: p
+	}), /* @__PURE__ */ A.createElement(r, {
+		label: u("Near"),
+		title: u(G.near),
+		value: K(d.near),
 		min: 0,
 		max: 100,
 		step: 1,
-		defaultValue: J(W.near),
-		onChange: (e) => d({ near: Math.max(e / 100, u.far) }),
-		onCommit: f
-	}), /* @__PURE__ */ j.createElement(r, {
-		label: "Far Falloff",
-		title: q.farFalloff,
-		value: J(u.farFalloff),
+		defaultValue: K(H.near),
+		onChange: (e) => f({ near: Math.max(e / 100, d.far) }),
+		onCommit: p
+	}), /* @__PURE__ */ A.createElement(r, {
+		label: u("Far Falloff"),
+		title: u(G.farFalloff),
+		value: K(d.farFalloff),
 		min: 0,
 		max: 100,
 		step: 1,
-		defaultValue: J(W.farFalloff),
-		onChange: (e) => d({ farFalloff: e / 100 }),
-		onCommit: f
-	}), /* @__PURE__ */ j.createElement(r, {
-		label: "Near Falloff",
-		title: q.nearFalloff,
-		value: J(u.nearFalloff),
+		defaultValue: K(H.farFalloff),
+		onChange: (e) => f({ farFalloff: e / 100 }),
+		onCommit: p
+	}), /* @__PURE__ */ A.createElement(r, {
+		label: u("Near Falloff"),
+		title: u(G.nearFalloff),
+		value: K(d.nearFalloff),
 		min: 0,
 		max: 100,
 		step: 1,
-		defaultValue: J(W.nearFalloff),
-		onChange: (e) => d({ nearFalloff: e / 100 }),
-		onCommit: f
+		defaultValue: K(H.nearFalloff),
+		onChange: (e) => f({ nearFalloff: e / 100 }),
+		onCommit: p
 	}));
 }
 //#endregion
 //#region src/depth-mask.ts
-function mt(e) {
+function vt(e) {
 	return {
-		name: st,
+		name: dt,
 		label: "Depth Range",
 		icon: "◒",
 		commitLabel: "Depth Range Pick",
-		create: () => ({ ...W }),
+		create: () => ({ ...H }),
 		onPoint: (t, n) => {
 			let r = e.openMap();
-			return r ? ft(r, K(t), n) : null;
+			return r ? gt(r, W(t), n) : null;
 		},
 		markers: (e) => {
-			let t = K(e).pick;
+			let t = W(e).pick;
 			return t ? [t] : [];
 		},
-		Controls: pt,
+		Controls: _t,
 		coverage: async ({ photoId: t, values: n, signal: r }) => {
 			if (r.aborted) return null;
 			let i = await e.depthOf(t);
-			return i && !r.aborted ? dt(i, K(n)) : null;
+			return i && !r.aborted ? ht(i, W(n)) : null;
 		}
 	};
 }
 //#endregion
 //#region src/depth/store.ts
-var ht = "lens-blur", gt = "models";
-function Y(e) {
+var yt = "lens-blur", bt = "models";
+function q(e) {
 	return new Promise((t, n) => {
 		e.onsuccess = () => t(e.result), e.onerror = () => n(e.error ?? /* @__PURE__ */ Error("IndexedDB request failed"));
 	});
 }
-function _t() {
+function xt() {
 	let e = null, t = () => e ??= new Promise((t, n) => {
-		let r = indexedDB.open(ht, 1);
-		r.onupgradeneeded = () => r.result.createObjectStore(gt), r.onsuccess = () => t(r.result), r.onerror = () => {
+		let r = indexedDB.open(yt, 1);
+		r.onupgradeneeded = () => r.result.createObjectStore(bt), r.onsuccess = () => t(r.result), r.onerror = () => {
 			e = null, n(r.error ?? /* @__PURE__ */ Error("IndexedDB wouldn't open"));
 		};
-	}), n = async (e) => (await t()).transaction(gt, e).objectStore(gt);
+	}), n = async (e) => (await t()).transaction(bt, e).objectStore(bt);
 	return {
-		hasModel: async (e) => await Y((await n("readonly")).count(e)) > 0,
+		hasModel: async (e) => await q((await n("readonly")).count(e)) > 0,
 		getModel: async (e) => {
-			let t = await Y((await n("readonly")).get(e));
+			let t = await q((await n("readonly")).get(e));
 			return t instanceof ArrayBuffer ? t : null;
 		},
-		putModel: async (e, t) => void await Y((await n("readwrite")).put(t, e)),
-		deleteModel: async (e) => void await Y((await n("readwrite")).delete(e))
+		putModel: async (e, t) => void await q((await n("readwrite")).put(t, e)),
+		deleteModel: async (e) => void await q((await n("readwrite")).delete(e))
 	};
 }
 //#endregion
 //#region src/Overlay.tsx
-function vt(e) {
-	let { toImage: t, radiusToScreen: n } = M.develop.useDevelopOverlay(), r = N()(), i = j.useRef(null), [a, o] = j.useState(null), [s, c] = j.useState(null), l = r.tool === "nearer" || r.tool === "further";
-	j.useEffect(() => M.develop.setCanvasCursor("crosshair", { priority: 20 }), []);
+function St(e) {
+	let { toImage: t, radiusToScreen: n } = j.develop.useDevelopOverlay(), r = M()(), i = A.useRef(null), [a, o] = A.useState(null), [s, c] = A.useState(null), l = r.tool === "nearer" || r.tool === "further";
+	A.useEffect(() => j.develop.setCanvasCursor("crosshair", { priority: 20 }), []);
 	let u = n ? n(r.brushSize) : 0, d = (e) => {
 		if (!t) return null;
 		let n = t(e.x, e.y);
 		return [
-			Ye(n.x),
-			Ye(n.y),
-			Ye(r.brushSize)
+			$e(n.x),
+			$e(n.y),
+			$e(r.brushSize)
 		];
 	}, f = (e) => {
 		if (e.button !== 0 || !i.current) return;
-		let t = M.develop.framePoint(i.current, e.clientX, e.clientY);
+		let t = j.develop.framePoint(i.current, e.clientX, e.clientY);
 		if (i.current.setPointerCapture(e.pointerId), !l) {
 			o({
 				kind: "focus",
@@ -905,16 +917,16 @@ function vt(e) {
 			amount: r.brushAmount,
 			feather: r.brushFeather,
 			dabs: n
-		}, s = B(De());
+		}, s = R(Ae());
 		o({
 			kind: "paint",
 			stroke: a,
 			before: s,
 			last: t
-		}), Te([...s, a]);
+		}), Oe([...s, a]);
 	}, p = (e) => {
 		if (!i.current) return;
-		let t = M.develop.framePoint(i.current, e.clientX, e.clientY);
+		let t = j.develop.framePoint(i.current, e.clientX, e.clientY);
 		if (c(t), !a) return;
 		if (a.kind === "focus") {
 			o({
@@ -934,28 +946,28 @@ function vt(e) {
 			...a,
 			stroke: r,
 			last: t
-		}), Te([...a.before, r]);
+		}), Oe([...a.before, r]);
 	}, m = () => {
 		let e = a;
 		if (o(null), !e || !t) return;
 		if (e.kind === "paint") {
-			Ee([...e.before, e.stroke], e.stroke.dir > 0 ? "Lens Blur: Nearer" : "Lens Blur: Further");
+			ke([...e.before, e.stroke], e.stroke.dir > 0 ? "Lens Blur: Nearer" : "Lens Blur: Further");
 			return;
 		}
 		let n = t(e.from.x, e.from.y);
 		if (Math.hypot(e.to.x - e.from.x, e.to.y - e.from.y) < 4) {
-			Ce(n.x, n.y);
+			Ee(n.x, n.y);
 			return;
 		}
 		let r = t(e.to.x, e.to.y);
-		we(n.x, n.y, r.x, r.y);
+		De(n.x, n.y, r.x, r.y);
 	}, h = a?.kind === "focus" ? {
 		left: Math.min(a.from.x, a.to.x),
 		top: Math.min(a.from.y, a.to.y),
 		width: Math.abs(a.to.x - a.from.x),
 		height: Math.abs(a.to.y - a.from.y)
 	} : null;
-	return /* @__PURE__ */ j.createElement("div", {
+	return /* @__PURE__ */ A.createElement("div", {
 		ref: i,
 		onPointerDown: f,
 		onPointerMove: p,
@@ -967,13 +979,13 @@ function vt(e) {
 			inset: 0,
 			touchAction: "none"
 		}
-	}, h && h.width + h.height > 4 && /* @__PURE__ */ j.createElement("div", { style: {
+	}, h && h.width + h.height > 4 && /* @__PURE__ */ A.createElement("div", { style: {
 		position: "absolute",
 		...h,
 		border: "1px dashed rgba(255,255,255,0.85)",
 		boxShadow: "0 0 0 1px rgba(0,0,0,0.4)",
 		pointerEvents: "none"
-	} }), l && /* @__PURE__ */ j.createElement(M.develop.BrushCursor, {
+	} }), l && /* @__PURE__ */ A.createElement(j.develop.BrushCursor, {
 		at: r.brushPreview ? "centre" : s,
 		size: r.brushSize,
 		feather: r.brushFeather
@@ -981,13 +993,13 @@ function vt(e) {
 }
 //#endregion
 //#region src/DepthStrip.tsx
-var yt = 64, bt = 40, xt = .005, St = 1e-4, Ct = .01, wt = ["Near edge", "Far edge"], Tt = (e) => Math.round(e * 1e4) / 1e4, Et = (e) => `${Math.round(100 * e)}%`;
-function Dt({ histogram: e }) {
-	let { tokens: t } = M.ui, n = Math.max(1e-6, ...e ?? [0]), r = e?.length ?? yt;
-	return /* @__PURE__ */ j.createElement("div", { style: {
+var Ct = 64, wt = 40, Tt = .005, Et = 1e-4, Dt = .01, Ot = ["Near edge", "Far edge"], J = (e) => Math.round(e * 1e4) / 1e4, kt = (e) => `${Math.round(100 * e)}%`;
+function At({ histogram: e }) {
+	let { tokens: t } = j.ui, n = Math.max(1e-6, ...e ?? [0]), r = e?.length ?? Ct;
+	return /* @__PURE__ */ A.createElement("div", { style: {
 		position: "relative",
-		height: bt
-	} }, e?.map((e, i) => /* @__PURE__ */ j.createElement("div", {
+		height: wt
+	} }, e?.map((e, i) => /* @__PURE__ */ A.createElement("div", {
 		key: i,
 		"data-depth-bin": "",
 		style: {
@@ -1001,35 +1013,35 @@ function Dt({ histogram: e }) {
 		}
 	})));
 }
-function Ot(e) {
-	let { MarkerStrip: t } = M.components, { histogram: n, band: r, onChange: i, onCommit: a } = e;
-	return /* @__PURE__ */ j.createElement(t, {
-		label: "Focal range",
-		handleLabels: wt,
-		values: [Tt(1 - r.near), Tt(1 - r.far)],
+function jt(e) {
+	let { MarkerStrip: t } = j.components, { histogram: n, band: r, onChange: i, onCommit: a } = e, o = j.i18n.useT();
+	return /* @__PURE__ */ A.createElement(t, {
+		label: o("Focal range"),
+		handleLabels: Ot.map((e) => o(e)),
+		values: [J(1 - r.near), J(1 - r.far)],
 		min: 0,
 		max: 1,
-		step: St,
-		keyStep: Ct,
-		minGap: xt,
+		step: Et,
+		keyStep: Dt,
+		minGap: Tt,
 		span: [0, 1],
 		spanJumps: !0,
-		formatValue: Et,
-		title: "The photo's depths, nearest on the left. The lit range stays sharp: drag its edges to widen or narrow it, drag it to move it, or click elsewhere to focus there. The arrow keys move it too.",
-		backdrop: /* @__PURE__ */ j.createElement(Dt, { histogram: n }),
+		formatValue: kt,
+		title: o("The photo's depths, nearest on the left. The lit range stays sharp: drag its edges to widen or narrow it, drag it to move it, or click elsewhere to focus there. The arrow keys move it too."),
+		backdrop: /* @__PURE__ */ A.createElement(At, { histogram: n }),
 		onChange: ([e, t]) => i({
-			near: Tt(1 - e),
-			far: Tt(1 - t)
+			near: J(1 - e),
+			far: J(1 - t)
 		}),
 		onCommit: a
 	});
 }
 //#endregion
 //#region src/Panel.tsx
-var X = "Lens Blur", kt = w.map((e, t) => ({
+var Y = "Lens Blur", Mt = C.map((e, t) => ({
 	value: String(t),
-	label: ie[e].label
-})), Z = {
+	label: ae[e].label
+})), X = {
 	estimate: "Estimate how far away each part of the photo is. The first time, this downloads the depth model (Depth Anything V2 Small, about 27 MB) and keeps it.",
 	simple: "Use a depth that runs from far at the top of the photo to near at the bottom, without the model. Refine it by painting.",
 	amount: "How strongly what lies outside the focal range is blurred.",
@@ -1044,183 +1056,186 @@ var X = "Lens Blur", kt = w.map((e, t) => ({
 	feather: "How softly the brush's edge fades.",
 	strength: "How far one stroke moves the depth.",
 	method: "How the depth was made: by the depth model, or the simple top-to-bottom depth."
-};
-function At(e, t) {
+}, Nt = C.map((e) => `${X.shape} ${ae[e].title}.`);
+function Z(e, t) {
 	let n = (String(t.step).split(".")[1] ?? "").length, r = Number((Math.round(e / t.step) * t.step).toFixed(n));
 	return Math.min(t.max, Math.max(t.min, r));
 }
-var jt = () => N().setState({ brushPreview: !1 });
-function Mt(e) {
-	let [t, n] = j.useState(0);
-	return j.useEffect(() => e?.onChange(() => n((e) => e + 1)), [e]), t;
+var Pt = () => M().setState({ brushPreview: !1 });
+function Ft(e) {
+	let [t, n] = A.useState(0);
+	return A.useEffect(() => e?.onChange(() => n((e) => e + 1)), [e]), t;
 }
-function Nt() {
-	let { Slider: e } = M.components, { Button: t, Field: n, ProgressBar: r, Row: i, Section: a, Select: o, Stack: s, Text: c, Toggle: l } = M.ui, u = M.develop.brush.defaults, d = M.develop.useParamScope(), f = d.getParams(), p = k(f), m = A(f), h = N()(), g = M.develop.useCanvasToolHeld() ? h.tool : "none", _ = he(), v = Mt(_), ee = j.useMemo(() => m ? _?.histogram(64) ?? null : null, [
-		_,
-		m,
-		f[C.refine],
-		v
+function It() {
+	let { Slider: e } = j.components, { Button: t, Field: n, ProgressBar: r, Row: i, Section: a, Select: o, Stack: s, Text: c, Toggle: l } = j.ui, u = j.develop.brush.defaults, d = j.i18n.useT(), f = j.develop.useParamScope(), p = f.getParams(), m = D(p), h = O(p), g = M()(), _ = j.develop.useCanvasToolHeld() ? g.tool : "none", v = ve(), ee = Ft(v), te = A.useMemo(() => h ? v?.histogram(64) ?? null : null, [
+		v,
+		h,
+		p[S.refine],
+		ee
 	]);
-	if (!_) return null;
-	let te = B(f[C.refine]), y = (e, t) => d.setParams({ [C[e]]: t }), b = (e) => be(g === e ? "none" : e), x = fe(h.busy), ne = /* @__PURE__ */ j.createElement(j.Fragment, null, x && /* @__PURE__ */ j.createElement(s, { gap: 4 }, /* @__PURE__ */ j.createElement(c, { tone: "secondary" }, x), /* @__PURE__ */ j.createElement(r, { indeterminate: !0 })), h.error && /* @__PURE__ */ j.createElement(i, {
+	if (!v) return null;
+	let ne = R(p[S.refine]), y = (e, t) => f.setParams({ [S[e]]: t }), b = (e) => Ce(_ === e ? "none" : e), re = he(g.busy), ie = /* @__PURE__ */ A.createElement(A.Fragment, null, re && /* @__PURE__ */ A.createElement(s, { gap: 4 }, /* @__PURE__ */ A.createElement(c, { tone: "secondary" }, d(re)), /* @__PURE__ */ A.createElement(r, { indeterminate: !0 })), g.error && /* @__PURE__ */ A.createElement(i, {
 		gap: 6,
 		align: "flex-start"
-	}, /* @__PURE__ */ j.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ j.createElement(c, { tone: "secondary" }, h.error)), /* @__PURE__ */ j.createElement(t, {
+	}, /* @__PURE__ */ A.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ A.createElement(c, { tone: "secondary" }, g.error)), /* @__PURE__ */ A.createElement(t, {
 		variant: "ghost",
 		size: "sm",
-		"aria-label": "Dismiss",
-		onClick: () => N().setState({ error: null })
+		"aria-label": d("Dismiss"),
+		onClick: () => M().setState({ error: null })
 	}, "✕")));
-	return m ? /* @__PURE__ */ j.createElement(s, {
+	return h ? /* @__PURE__ */ A.createElement(s, {
 		gap: 8,
 		style: { padding: 12 }
-	}, /* @__PURE__ */ j.createElement(s, { gap: 2 }, /* @__PURE__ */ j.createElement(e, {
-		label: "Blur amount",
-		title: Z.amount,
-		value: At(p.amount, D.amount),
-		min: D.amount.min,
-		max: D.amount.max,
-		step: D.amount.step,
-		defaultValue: E.amount,
-		onChange: (e) => y("amount", At(e, D.amount)),
-		onCommit: () => d.commit(`${X}: Blur amount`)
-	}), /* @__PURE__ */ j.createElement(n, { label: "Bokeh" }, /* @__PURE__ */ j.createElement(o, {
-		ariaLabel: "Bokeh",
-		title: `${Z.shape} ${ie[w[p.shape]].title}.`,
-		value: String(p.shape),
-		options: kt,
+	}, /* @__PURE__ */ A.createElement(s, { gap: 2 }, /* @__PURE__ */ A.createElement(e, {
+		label: d("Blur amount"),
+		title: d(X.amount),
+		value: Z(m.amount, T.amount),
+		min: T.amount.min,
+		max: T.amount.max,
+		step: T.amount.step,
+		defaultValue: w.amount,
+		onChange: (e) => y("amount", Z(e, T.amount)),
+		onCommit: () => f.commit(`${Y}: Blur amount`)
+	}), /* @__PURE__ */ A.createElement(n, { label: d("Bokeh") }, /* @__PURE__ */ A.createElement(o, {
+		ariaLabel: d("Bokeh"),
+		title: d(Nt[m.shape]),
+		value: String(m.shape),
+		options: Mt.map((e) => ({
+			value: e.value,
+			label: d(e.label)
+		})),
 		onChange: (e) => {
-			y("shape", Number(e)), d.commit(`${X}: Bokeh`);
+			y("shape", Number(e)), f.commit(`${Y}: Bokeh`);
 		}
-	})), /* @__PURE__ */ j.createElement(e, {
-		label: "Boost",
-		title: Z.boost,
-		value: At(p.boost, D.boost),
-		min: D.boost.min,
-		max: D.boost.max,
-		step: D.boost.step,
-		defaultValue: E.boost,
-		onChange: (e) => y("boost", At(e, D.boost)),
-		onCommit: () => d.commit(`${X}: Boost`)
-	})), /* @__PURE__ */ j.createElement(a, {
-		title: "Focal range",
-		right: /* @__PURE__ */ j.createElement(t, {
+	})), /* @__PURE__ */ A.createElement(e, {
+		label: d("Boost"),
+		title: d(X.boost),
+		value: Z(m.boost, T.boost),
+		min: T.boost.min,
+		max: T.boost.max,
+		step: T.boost.step,
+		defaultValue: w.boost,
+		onChange: (e) => y("boost", Z(e, T.boost)),
+		onCommit: () => f.commit(`${Y}: Boost`)
+	})), /* @__PURE__ */ A.createElement(a, {
+		title: d("Focal range"),
+		right: /* @__PURE__ */ A.createElement(t, {
 			variant: "ghost",
 			size: "sm",
-			active: g === "focus",
-			title: Z.focus,
+			active: _ === "focus",
+			title: d(X.focus),
 			onClick: () => b("focus")
-		}, "Pick")
-	}, /* @__PURE__ */ j.createElement(Ot, {
-		histogram: ee,
+		}, d("Pick"))
+	}, /* @__PURE__ */ A.createElement(jt, {
+		histogram: te,
 		band: {
-			near: p.near,
-			far: p.far
+			near: m.near,
+			far: m.far
 		},
-		onChange: (e) => d.setParams({
-			[C.near]: e.near,
-			[C.far]: e.far
+		onChange: (e) => f.setParams({
+			[S.near]: e.near,
+			[S.far]: e.far
 		}),
-		onCommit: () => d.commit(`${X}: Focal range`, { detail: oe(k(d.getParams())) })
-	})), /* @__PURE__ */ j.createElement(a, {
-		title: "Refine depth",
-		right: te.length > 0 ? /* @__PURE__ */ j.createElement(t, {
+		onCommit: () => f.commit(`${Y}: Focal range`, { detail: ce(D(f.getParams())) })
+	})), /* @__PURE__ */ A.createElement(a, {
+		title: d("Refine depth"),
+		right: ne.length > 0 ? /* @__PURE__ */ A.createElement(t, {
 			variant: "ghost",
 			size: "sm",
-			title: Z.clear,
-			onClick: () => void _.refine([], `${X}: Clear refinements`)
-		}, "Clear") : null
-	}, /* @__PURE__ */ j.createElement(s, { gap: 6 }, /* @__PURE__ */ j.createElement(i, { gap: 6 }, /* @__PURE__ */ j.createElement(t, {
+			title: d(X.clear),
+			onClick: () => void v.refine([], `${Y}: Clear refinements`)
+		}, d("Clear")) : null
+	}, /* @__PURE__ */ A.createElement(s, { gap: 6 }, /* @__PURE__ */ A.createElement(i, { gap: 6 }, /* @__PURE__ */ A.createElement(t, {
 		variant: "secondary",
 		size: "sm",
-		active: g === "nearer",
-		title: Z.nearer,
+		active: _ === "nearer",
+		title: d(X.nearer),
 		onClick: () => b("nearer")
-	}, "Nearer"), /* @__PURE__ */ j.createElement(t, {
+	}, d("Nearer")), /* @__PURE__ */ A.createElement(t, {
 		variant: "secondary",
 		size: "sm",
-		active: g === "further",
-		title: Z.further,
+		active: _ === "further",
+		title: d(X.further),
 		onClick: () => b("further")
-	}, "Further")), (g === "nearer" || g === "further") && /* @__PURE__ */ j.createElement(s, { gap: 2 }, /* @__PURE__ */ j.createElement(e, {
-		label: "Size",
-		title: Z.size,
-		value: Math.round(h.brushSize * 100),
+	}, d("Further"))), (_ === "nearer" || _ === "further") && /* @__PURE__ */ A.createElement(s, { gap: 2 }, /* @__PURE__ */ A.createElement(e, {
+		label: d("Size"),
+		title: d(X.size),
+		value: Math.round(g.brushSize * 100),
 		min: 1,
 		max: 50,
 		step: 1,
 		defaultValue: Math.round(u.size * 100),
-		onChange: (e) => N().setState({
+		onChange: (e) => M().setState({
 			brushSize: e / 100,
 			brushPreview: !0
 		}),
-		onCommit: jt
-	}), /* @__PURE__ */ j.createElement(e, {
-		label: "Feather",
-		title: Z.feather,
-		value: Math.round(h.brushFeather * 100),
+		onCommit: Pt
+	}), /* @__PURE__ */ A.createElement(e, {
+		label: d("Feather"),
+		title: d(X.feather),
+		value: Math.round(g.brushFeather * 100),
 		min: 0,
 		max: 100,
 		step: 1,
 		defaultValue: Math.round(u.feather * 100),
-		onChange: (e) => N().setState({
+		onChange: (e) => M().setState({
 			brushFeather: e / 100,
 			brushPreview: !0
 		}),
-		onCommit: jt
-	}), /* @__PURE__ */ j.createElement(e, {
-		label: "Opacity",
-		title: Z.strength,
-		value: Math.round(h.brushAmount * 100),
+		onCommit: Pt
+	}), /* @__PURE__ */ A.createElement(e, {
+		label: d("Opacity"),
+		title: d(X.strength),
+		value: Math.round(g.brushAmount * 100),
 		min: 1,
 		max: 100,
 		step: 1,
 		defaultValue: 50,
-		onChange: (e) => N().setState({ brushAmount: e / 100 })
-	})))), /* @__PURE__ */ j.createElement(i, {
+		onChange: (e) => M().setState({ brushAmount: e / 100 })
+	})))), /* @__PURE__ */ A.createElement(i, {
 		gap: 8,
 		justify: "space-between"
-	}, /* @__PURE__ */ j.createElement(l, {
-		label: "Show depth",
-		title: Z.showDepth,
-		checked: h.showDepth,
-		onChange: xe
-	}), /* @__PURE__ */ j.createElement("div", { style: { minWidth: 110 } }, /* @__PURE__ */ j.createElement(o, {
-		title: Z.method,
-		ariaLabel: "Depth",
-		value: m,
-		disabled: !!h.busy,
+	}, /* @__PURE__ */ A.createElement(l, {
+		label: d("Show depth"),
+		title: d(X.showDepth),
+		checked: g.showDepth,
+		onChange: we
+	}), /* @__PURE__ */ A.createElement("div", { style: { minWidth: 110 } }, /* @__PURE__ */ A.createElement(o, {
+		title: d(X.method),
+		ariaLabel: d("Depth"),
+		value: h,
+		disabled: !!g.busy,
 		options: [{
 			value: "model",
-			label: "Estimated"
+			label: d("Estimated")
 		}, {
 			value: "simple",
-			label: "Simple"
+			label: d("Simple")
 		}],
-		onChange: (e) => void L(e === "simple" ? "simple" : "model")
-	}))), ne) : /* @__PURE__ */ j.createElement(s, {
+		onChange: (e) => void I(e === "simple" ? "simple" : "model")
+	}))), ie) : /* @__PURE__ */ A.createElement(s, {
 		gap: 8,
 		style: { padding: 12 }
-	}, /* @__PURE__ */ j.createElement(i, { gap: 6 }, /* @__PURE__ */ j.createElement(t, {
+	}, /* @__PURE__ */ A.createElement(i, { gap: 6 }, /* @__PURE__ */ A.createElement(t, {
 		variant: "primary",
 		size: "sm",
-		title: Z.estimate,
-		disabled: !!h.busy,
-		onClick: () => void L("model")
-	}, "Estimate depth"), /* @__PURE__ */ j.createElement(t, {
+		title: d(X.estimate),
+		disabled: !!g.busy,
+		onClick: () => void I("model")
+	}, d("Estimate depth")), /* @__PURE__ */ A.createElement(t, {
 		variant: "secondary",
 		size: "sm",
-		title: Z.simple,
-		disabled: !!h.busy,
-		onClick: () => void L("simple")
-	}, "Simple depth")), ne);
+		title: d(X.simple),
+		disabled: !!g.busy,
+		onClick: () => void I("simple")
+	}, d("Simple depth"))), ie);
 }
 //#endregion
 //#region src/glsl.ts
 var Q = (e) => {
 	let t = e.toPrecision(9);
 	return /[.e]/.test(t) ? t : `${t}.0`;
-}, Pt = 4096, Ft = "precision highp int;\nivec2 lbFrame() { return ivec2(floor(1.0 / uTexel + 0.5)); }\nint lbHalf() { return lbFrame().y / 2; }\nivec2 lbSize(int l) {\n  ivec2 fr = ivec2(lbFrame().x, 2 * lbHalf());\n  int s = 1 << l;\n  return max((fr + s - 1) / s, ivec2(1));\n}\nivec2 lbOrigin(int l) {\n  if (l <= 1) return ivec2(0);\n  ivec2 o = ivec2(lbSize(1).x, 0);\n  for (int k = 2; k <= 8; k++) {\n    if (k >= l) break;\n    o.y += lbSize(k).y;\n  }\n  return o;\n}\nbool lbFits(int l) {\n  ivec2 e = lbOrigin(l) + lbSize(l);\n  return e.x <= lbFrame().x && e.y <= lbHalf();\n}\nbool lbPresent() { return texelFetch(depth, ivec2(0), 0).r > 0.25; }\nfloat lbDisparity(vec2 pc) { return clamp(2.0 * textureLod(depth, pc * uTexel, 0.0).r - 1.0, 0.0, 1.0); }\nvec4 lbMerge(vec4 a, vec4 b, vec4 c, vec4 d, bool fg) {\n  float lo = min(min(a.a, b.a), min(c.a, d.a));\n  float hi = max(max(a.a, b.a), max(c.a, d.a));\n  vec4 w = exp2(-abs(vec4(a.a, b.a, c.a, d.a) - (fg ? hi : lo)) * 40.0);\n  return (w.x * a + w.y * b + w.z * c + w.w * d) / (w.x + w.y + w.z + w.w);\n}\n", It = `
+}, Lt = 4096, Rt = "precision highp int;\nivec2 lbFrame() { return ivec2(floor(1.0 / uTexel + 0.5)); }\nint lbHalf() { return lbFrame().y / 2; }\nivec2 lbSize(int l) {\n  ivec2 fr = ivec2(lbFrame().x, 2 * lbHalf());\n  int s = 1 << l;\n  return max((fr + s - 1) / s, ivec2(1));\n}\nivec2 lbOrigin(int l) {\n  if (l <= 1) return ivec2(0);\n  ivec2 o = ivec2(lbSize(1).x, 0);\n  for (int k = 2; k <= 8; k++) {\n    if (k >= l) break;\n    o.y += lbSize(k).y;\n  }\n  return o;\n}\nbool lbFits(int l) {\n  ivec2 e = lbOrigin(l) + lbSize(l);\n  return e.x <= lbFrame().x && e.y <= lbHalf();\n}\nbool lbPresent() { return texelFetch(depth, ivec2(0), 0).r > 0.25; }\nfloat lbDisparity(vec2 pc) { return clamp(2.0 * textureLod(depth, pc * uTexel, 0.0).r - 1.0, 0.0, 1.0); }\nvec4 lbMerge(vec4 a, vec4 b, vec4 c, vec4 d, bool fg) {\n  float lo = min(min(a.a, b.a), min(c.a, d.a));\n  float hi = max(max(a.a, b.a), max(c.a, d.a));\n  vec4 w = exp2(-abs(vec4(a.a, b.a, c.a, d.a) - (fg ? hi : lo)) * 40.0);\n  return (w.x * a + w.y * b + w.z * c + w.w * d) / (w.x + w.y + w.z + w.w);\n}\n", zt = `
 float lbBoostGain(vec2 centre, float boostV) {
   if (boostV <= 0.0) return 1.0;
   vec2 fr = vec2(lbFrame());
@@ -1237,7 +1252,7 @@ float lbBoostGain(vec2 centre, float boostV) {
   float t = smoothstep(${Q(n)}, ${Q(1)}, max(m.r, max(m.g, m.b)));
   return 1.0 + ${Q(7)} * boostV / 100.0 * t;
 }
-`, Lt = `
+`, Bt = `
 float lbGainOf(float boostedMax, float boostV) {
   float c = ${Q(7)} * boostV / 100.0;
   if (c <= 0.0 || boostedMax <= ${Q(n)}) return 1.0;
@@ -1347,7 +1362,7 @@ void lbFrontTap(vec4 t, vec2 off, vec2 at, float area, float nearD, float farD, 
   sum += w * t.rgb;
   cover += w;
 }
-`, Rt = "\nivec2 q = ivec2(gl_FragCoord.xy);\nint hh = lbHalf();\nbool fg = q.y >= hh;\nivec2 a = ivec2(q.x, fg ? q.y - hh : q.y);\nivec2 s1 = lbSize(1);\nc = vec4(0.0);\nif (q.y < 2 * hh && a.x < s1.x && a.y < s1.y) {\n  ivec2 fr = lbFrame() - 1;\n  ivec2 p0 = min(2 * a, fr);\n  ivec2 p1 = min(2 * a + ivec2(1, 0), fr);\n  ivec2 p2 = min(2 * a + ivec2(0, 1), fr);\n  ivec2 p3 = min(2 * a + ivec2(1, 1), fr);\n  float g = lbBoostGain(vec2(2 * a) + 1.0, boost);\n  c = lbMerge(\n    vec4(g * fetchInput(p0), lbDisparity(vec2(p0) + 0.5)),\n    vec4(g * fetchInput(p1), lbDisparity(vec2(p1) + 0.5)),\n    vec4(g * fetchInput(p2), lbDisparity(vec2(p2) + 0.5)),\n    vec4(g * fetchInput(p3), lbDisparity(vec2(p3) + 0.5)),\n    fg);\n}\n", zt = "\nivec2 q = ivec2(gl_FragCoord.xy);\nint hh = lbHalf();\nint l = uPassIndex + 2;\nbool fg = q.y >= hh;\nivec2 a = ivec2(q.x, fg ? q.y - hh : q.y);\nivec2 o = lbOrigin(l);\nif (q.y < 2 * hh && lbFits(l) && all(greaterThanEqual(a, o)) && all(lessThan(a, o + lbSize(l)))) {\n  ivec2 k = 2 * (a - o);\n  ivec2 po = lbOrigin(l - 1) + ivec2(0, fg ? hh : 0);\n  ivec2 last = lbSize(l - 1) - 1;\n  c = lbMerge(\n    fetchPrev4(po + min(k, last)),\n    fetchPrev4(po + min(k + ivec2(1, 0), last)),\n    fetchPrev4(po + min(k + ivec2(0, 1), last)),\n    fetchPrev4(po + min(k + ivec2(1, 1), last)),\n    fg);\n}\n", Bt = `
+`, Vt = "\nivec2 q = ivec2(gl_FragCoord.xy);\nint hh = lbHalf();\nbool fg = q.y >= hh;\nivec2 a = ivec2(q.x, fg ? q.y - hh : q.y);\nivec2 s1 = lbSize(1);\nc = vec4(0.0);\nif (q.y < 2 * hh && a.x < s1.x && a.y < s1.y) {\n  ivec2 fr = lbFrame() - 1;\n  ivec2 p0 = min(2 * a, fr);\n  ivec2 p1 = min(2 * a + ivec2(1, 0), fr);\n  ivec2 p2 = min(2 * a + ivec2(0, 1), fr);\n  ivec2 p3 = min(2 * a + ivec2(1, 1), fr);\n  float g = lbBoostGain(vec2(2 * a) + 1.0, boost);\n  c = lbMerge(\n    vec4(g * fetchInput(p0), lbDisparity(vec2(p0) + 0.5)),\n    vec4(g * fetchInput(p1), lbDisparity(vec2(p1) + 0.5)),\n    vec4(g * fetchInput(p2), lbDisparity(vec2(p2) + 0.5)),\n    vec4(g * fetchInput(p3), lbDisparity(vec2(p3) + 0.5)),\n    fg);\n}\n", Ht = "\nivec2 q = ivec2(gl_FragCoord.xy);\nint hh = lbHalf();\nint l = uPassIndex + 2;\nbool fg = q.y >= hh;\nivec2 a = ivec2(q.x, fg ? q.y - hh : q.y);\nivec2 o = lbOrigin(l);\nif (q.y < 2 * hh && lbFits(l) && all(greaterThanEqual(a, o)) && all(lessThan(a, o + lbSize(l)))) {\n  ivec2 k = 2 * (a - o);\n  ivec2 po = lbOrigin(l - 1) + ivec2(0, fg ? hh : 0);\n  ivec2 last = lbSize(l - 1) - 1;\n  c = lbMerge(\n    fetchPrev4(po + min(k, last)),\n    fetchPrev4(po + min(k + ivec2(1, 0), last)),\n    fetchPrev4(po + min(k + ivec2(0, 1), last)),\n    fetchPrev4(po + min(k + ivec2(1, 1), last)),\n    fg);\n}\n", Ut = `
 ivec2 q = ivec2(gl_FragCoord.xy);
 vec3 sharp = fetchInput(q);
 c = vec4(sharp, 0.0);
@@ -1365,7 +1380,7 @@ if (lbPresent()) {
   // Where blurring begins is a share of the frame, not a pixel count: a
   // circle under a pixel in Develop's preview is over one in a full-size
   // export, and the two must blend (and boost) the same.
-  float toRef = ${Q(Pt)} / max(fr.x, fr.y);
+  float toRef = ${Q(Lt)} / max(fr.x, fr.y);
   float rb = abs(cp);
   vec3 back = sharp;
   float wBack = 0.0;
@@ -1430,74 +1445,74 @@ if (lbPresent()) {
   vec3 blurred = take > 1e-5 ? (back * wBack * (1.0 - aFront) + front * aFront) / take : sharp;
   c = vec4(blurred, take);
 }
-`, Vt = [
+`, Wt = [
 	{
 		name: "base",
-		glsl: Rt,
-		helpers: Ft + It
+		glsl: Vt,
+		helpers: Rt + zt
 	},
 	{
 		name: "levels",
-		glsl: zt,
-		helpers: Ft
+		glsl: Ht,
+		helpers: Rt
 	},
 	{
 		name: "gather",
-		glsl: Bt,
-		helpers: Ft + Lt
+		glsl: Ut,
+		helpers: Rt + Bt
 	},
 	{
 		name: "smooth",
 		glsl: "\nivec2 q = ivec2(gl_FragCoord.xy);\nif (c.a > 0.0) {\n  ivec2 last = lbFrame() - 1;\n  vec3 sum = vec3(0.0);\n  float cover = 0.0;\n  float wsum = 0.0;\n  for (int j = -1; j <= 1; j++) {\n    for (int i = -1; i <= 1; i++) {\n      vec4 n = fetchPrev4(clamp(q + 2 * ivec2(i, j), ivec2(0), last));\n      float w = (i == 0 && j == 0 ? 4.0 : i == 0 || j == 0 ? 2.0 : 1.0) * exp2(-8.0 * abs(n.a - c.a));\n      sum += w * n.a * n.rgb;\n      cover += w * n.a;\n      wsum += w;\n    }\n  }\n  c = vec4(sum / max(cover, 1e-6), cover / wsum);\n}\n",
-		helpers: Ft
+		helpers: Rt
 	}
-], Ht = "\nvec3 lbDepthColour(float d, float nearD, float farD) {\n  vec3 tint = mix(vec3(0.02, 0.1, 0.55), vec3(0.9, 0.35, 0.06), d);\n  return d >= farD && d <= nearD ? mix(tint, vec3(1.0), 0.55) : tint;\n}\n", Ut = "\nfloat lbRaw = texture(depth, srcUv).r;\nbool lbOk = texelFetch(depth, ivec2(0), 0).r > 0.25 && lbRaw > 0.25;\nif (view > 0.5 && lbOk) {\n  lin = lbDepthColour(clamp(2.0 * lbRaw - 1.0, 0.0, 1.0), near, far);\n} else if (amount >= 0.5 && lbOk) {\n  lin = mix(lin, stageResult4.rgb, clamp(stageResult4.a, 0.0, 1.0));\n}\n", Wt = {
+], Gt = "\nvec3 lbDepthColour(float d, float nearD, float farD) {\n  vec3 tint = mix(vec3(0.02, 0.1, 0.55), vec3(0.9, 0.35, 0.06), d);\n  return d >= farD && d <= nearD ? mix(tint, vec3(1.0), 0.55) : tint;\n}\n", Kt = "\nfloat lbRaw = texture(depth, srcUv).r;\nbool lbOk = texelFetch(depth, ivec2(0), 0).r > 0.25 && lbRaw > 0.25;\nif (view > 0.5 && lbOk) {\n  lin = lbDepthColour(clamp(2.0 * lbRaw - 1.0, 0.0, 1.0), near, far);\n} else if (amount >= 0.5 && lbOk) {\n  lin = mix(lin, stageResult4.rgb, clamp(stageResult4.a, 0.0, 1.0));\n}\n", qt = {
 	amount: {
 		key: "amount",
 		glslType: "float",
-		default: E.amount,
-		range: D.amount,
+		default: w.amount,
+		range: T.amount,
 		label: "Blur amount"
 	},
 	near: {
 		key: "near",
 		glslType: "float",
-		default: E.near,
+		default: w.near,
 		range: {
 			min: 0,
 			max: 1
 		},
 		label: "Focal range near",
-		display: T
+		display: oe
 	},
 	far: {
 		key: "far",
 		glslType: "float",
-		default: E.far,
+		default: w.far,
 		range: {
 			min: 0,
 			max: 1
 		},
 		label: "Focal range far",
-		display: T
+		display: oe
 	},
 	shape: {
 		key: "shape",
 		glslType: "int",
-		default: E.shape,
+		default: w.shape,
 		range: {
 			min: 0,
-			max: w.length - 1,
+			max: C.length - 1,
 			step: 1
 		},
 		label: "Bokeh",
-		display: { options: w.map((e) => ie[e].label) }
+		display: { options: C.map((e) => ae[e].label) }
 	},
 	boost: {
 		key: "boost",
 		glslType: "float",
-		default: E.boost,
-		range: D.boost,
+		default: w.boost,
+		range: T.boost,
 		label: "Boost"
 	},
 	view: {
@@ -1505,11 +1520,11 @@ if (lbPresent()) {
 		glslType: "float",
 		default: 0
 	}
-}, Gt = (...e) => e.map((e) => Wt[e]);
-function Kt() {
-	let [e, t, n, r] = Vt;
+}, Jt = (...e) => e.map((e) => qt[e]);
+function Yt() {
+	let [e, t, n, r] = Wt;
 	return {
-		id: b,
+		id: y,
 		name: "Lens Blur",
 		phase: "scene-linear",
 		priority: 30,
@@ -1518,11 +1533,11 @@ function Kt() {
 			encoding: "linear",
 			primaries: "rec709"
 		},
-		glsl: Ut,
-		helpers: Ht,
-		uniforms: Object.values(Wt),
+		glsl: Kt,
+		helpers: Gt,
+		uniforms: Object.values(qt),
 		textures: [{
-			key: x,
+			key: b,
 			kind: "dynamic",
 			perPhoto: !0
 		}],
@@ -1535,7 +1550,7 @@ function Kt() {
 					key: "amount",
 					max: 1
 				},
-				uniforms: Gt("boost")
+				uniforms: Jt("boost")
 			},
 			{
 				channels: 4,
@@ -1555,7 +1570,7 @@ function Kt() {
 					key: "amount",
 					max: 1
 				},
-				uniforms: Gt("amount", "near", "far", "shape", "boost")
+				uniforms: Jt("amount", "near", "far", "shape", "boost")
 			},
 			{
 				channels: 4,
@@ -1576,8 +1591,8 @@ function Kt() {
 }
 //#endregion
 //#region src/index.tsx
-var qt = `${y}.panel`, $ = null, Jt = [];
-function Yt(e) {
+var Xt = `${ne}.panel`, $ = null, Zt = [];
+function Qt(e) {
 	let t = new OffscreenCanvas(e.width, e.height), n = t.getContext("2d");
 	return n ? (n.drawImage(e, 0, 0), e.close(), {
 		data: n.getImageData(0, 0, t.width, t.height).data,
@@ -1585,7 +1600,7 @@ function Yt(e) {
 		height: t.height
 	}) : null;
 }
-function Xt(e) {
+function $t(e) {
 	let t = () => e.stores.useDevelopStore.getState();
 	return {
 		photo: (t) => e.stores.useCatalogStore.getState().photos.find((e) => e.id === t),
@@ -1596,7 +1611,7 @@ function Xt(e) {
 		sourcePixels: () => e.develop.sourcePixels(),
 		renderPixels: async (t) => {
 			let n = await e.develop.renderPhotoFrame(t, e.develop.normalizeParams({}));
-			return n ? Yt(n) : null;
+			return n ? Qt(n) : null;
 		},
 		savedBag: async (t) => {
 			let n = await e.catalog.getEditState(t);
@@ -1604,46 +1619,46 @@ function Xt(e) {
 		},
 		photoData: (t, n) => e.develop.getPhotoData(t, n),
 		putOpenPhotoData: (t, n) => e.develop.putPhotoData(t, n),
-		setTexture: (t, n) => e.setStageTexture(b, x, n, t),
+		setTexture: (t, n) => e.setStageTexture(y, b, n, t),
 		network: e.network
 	};
 }
-function Zt() {
-	let e = M.stores.useDevelopStore.getState();
-	e.setDynParams(Object.fromEntries(Object.values(C).map((e) => [e, void 0]))), e.commitEdit("Lens Blur reset", { detail: "All settings" });
+function en() {
+	let e = j.stores.useDevelopStore.getState();
+	e.setDynParams(Object.fromEntries(Object.values(S).map((e) => [e, void 0]))), e.commitEdit("Lens Blur reset", { detail: "All settings" });
 }
-function Qt(e) {
-	se(e), $?.dispose(), $ = new ot(Xt(e), _t()), pe($, vt), e.registerProcessingStage(Kt()), e.setStageTextureProvider(b, x, $.provide), e.registerPanel({
-		id: qt,
+function tn(e) {
+	ue(e), $?.dispose(), $ = new ut($t(e), xt()), ge($, St), e.registerProcessingStage(Yt()), e.setStageTextureProvider(y, b, $.provide), e.registerPanel({
+		id: Xt,
 		title: "Lens Blur",
-		component: Nt,
+		component: It,
 		defaultDock: {
 			module: "develop",
 			direction: "right",
 			width: 280
 		},
 		modules: ["develop"],
-		onReset: Zt
-	}), e.develop.registerMaskComponentKind(mt($)), _e().catch(() => void 0);
-	for (let e of Jt) e();
-	let t = $, n = () => void t.syncOpen(), r = (e, t) => e.photoId !== t.photoId || e.paramBag[C.method] !== t.paramBag[C.method] || e.paramBag[C.refine] !== t.paramBag[C.refine];
-	Jt = [
+		onReset: en
+	}), e.develop.registerMaskComponentKind(vt($)), be().catch(() => void 0);
+	for (let e of Zt) e();
+	let t = $, n = () => void t.syncOpen(), r = (e, t) => e.photoId !== t.photoId || e.paramBag[S.method] !== t.paramBag[S.method] || e.paramBag[S.refine] !== t.paramBag[S.refine];
+	Zt = [
 		e.stores.useDevelopStore.subscribe((e, t) => r(e, t) && n()),
 		e.develop.onSourcePixels(n),
 		e.events.onBroadcast((t) => {
 			let n = t.type === "edit-update" ? t.payload.photoId : null;
-			n && n !== e.stores.useDevelopStore.getState().photoId && e.dropStageTextureVariants(b, x, n);
+			n && n !== e.stores.useDevelopStore.getState().photoId && e.dropStageTextureVariants(y, b, n);
 		}),
-		t.onError((e) => N().setState({ error: e })),
-		t.onChange(() => N().setState({ error: null })),
-		t.onChange(() => e.develop.refreshMaskCoverage(st))
+		t.onError((t, n) => M().setState({ error: le(n, e.i18n.t) })),
+		t.onChange(() => M().setState({ error: null })),
+		t.onChange(() => e.develop.refreshMaskCoverage(dt))
 	], n();
 }
-function $t() {
-	for (let e of Jt) e();
-	Jt = [], be("none"), xe(!1), $?.dispose(), $ = null, M?.develop.unregisterMaskComponentKind(st), me(), de();
+function nn() {
+	for (let e of Zt) e();
+	Zt = [], Ce("none"), we(!1), $?.dispose(), $ = null, j?.develop.unregisterMaskComponentKind(dt), _e(), me();
 }
 //#endregion
-export { qt as PANEL_ID, Qt as activate, $t as deactivate, Xt as hostFor };
+export { Xt as PANEL_ID, tn as activate, nn as deactivate, $t as hostFor };
 
 //# sourceMappingURL=index.js.map

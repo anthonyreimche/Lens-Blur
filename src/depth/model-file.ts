@@ -6,6 +6,7 @@
 // manifest declares), checked against its SHA-256 and kept; the kept copy is
 // checked again each time it is loaded.
 
+import { Problem } from "../problem";
 import type { NetworkAPI } from "../safelight";
 import type { ModelStore } from "./store";
 
@@ -29,11 +30,11 @@ export async function downloadModel(network: Pick<NetworkAPI, "fetch">, store: M
   try {
     res = await network.fetch(MODEL.url, { timeoutMs: DOWNLOAD_TIMEOUT_MS });
   } catch (e) {
-    throw new Error(`The depth model couldn't be downloaded: ${e instanceof Error ? e.message : String(e)}`);
+    throw new Problem("The depth model couldn't be downloaded: {reason}", { reason: e instanceof Error ? e.message : String(e) });
   }
-  if (!res.ok) throw new Error(`The depth model couldn't be downloaded (the server answered ${res.status}).`);
+  if (!res.ok) throw new Problem("The depth model couldn't be downloaded (the server answered {status}).", { status: res.status });
   const bytes = await res.arrayBuffer();
-  if ((await sha256Hex(bytes)) !== MODEL.sha256) throw new Error("The downloaded depth model isn't the expected file, so it wasn't used.");
+  if ((await sha256Hex(bytes)) !== MODEL.sha256) throw new Problem("The downloaded depth model isn't the expected file, so it wasn't used.");
   await store.putModel(MODEL.sha256, bytes);
 }
 
@@ -41,10 +42,10 @@ export async function downloadModel(network: Pick<NetworkAPI, "fetch">, store: M
  *  estimate downloads it anew. */
 export async function loadModel(store: ModelStore): Promise<ArrayBuffer> {
   const bytes = await store.getModel(MODEL.sha256);
-  if (!bytes) throw new Error("Lens Blur's depth model isn't downloaded yet: choose Estimate depth in its panel.");
+  if (!bytes) throw new Problem("Lens Blur's depth model isn't downloaded yet: choose Estimate depth in its panel.");
   if ((await sha256Hex(bytes)) !== MODEL.sha256) {
     await store.deleteModel(MODEL.sha256);
-    throw new Error("Lens Blur's kept depth model was damaged and has been removed: choose Estimate depth to download it again.");
+    throw new Problem("Lens Blur's kept depth model was damaged and has been removed: choose Estimate depth to download it again.");
   }
   return bytes;
 }

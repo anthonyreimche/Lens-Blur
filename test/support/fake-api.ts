@@ -82,11 +82,22 @@ export interface Rig {
   markerStrip(label: string): MarkerStripProps;
   /** What the official brush ring was last drawn with, if it was. */
   brushCursor(): BrushCursorSeen | null;
+  /** Every key the extension asked api.i18n for, in any language. */
+  asked: Set<string>;
 }
+
+/** Fills `{name}` placeholders the way core does; plural forms aren't needed here. */
+const fill = (text: string, values?: Readonly<Record<string, string | number>>): string =>
+  text.replace(/\{(\w+)\}/g, (token, name: string) => (values?.[name] === undefined ? token : String(values[name])));
 
 type Props = Record<string, unknown> & { children?: React.ReactNode };
 
-export function fakeApi(initial: Record<string, unknown> = {}): Rig {
+export function fakeApi(initial: Record<string, unknown> = {}, { language = "en", messages = {} as Record<string, string> } = {}): Rig {
+  const asked = new Set<string>();
+  const t = (key: string, values?: Readonly<Record<string, string | number>>): string => {
+    asked.add(key);
+    return fill(messages[key] ?? key, values);
+  };
   const panels: PanelContribution[] = [];
   const stages: ProcessingStageContribution[] = [];
   const providers = new Map<string, Provide>();
@@ -171,6 +182,13 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
     version: 1,
     extensionId: "lens-blur",
     react: React,
+    i18n: {
+      t,
+      useT: () => t,
+      language: () => language,
+      useLanguage: () => language,
+      onChange: () => () => {},
+    },
     assetUrl: (path: string) => `app://bundle/__plugins__/lens-blur/${path}?v=1.0.1`,
     registerPanel: (c: PanelContribution) => void panels.push(c),
     registerProcessingStage: (c: ProcessingStageContribution) => {
@@ -269,6 +287,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
     tool: () => canvas.getState().held,
     viewValues: () => canvas.getState().view,
     brushCursor: () => cursorSeen,
+    asked,
     markerStrip: (label) => {
       const props = markerStripProps.get(label);
       if (!props) throw new Error(`no marker strip "${label}"`);

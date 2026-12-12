@@ -15,6 +15,7 @@ import { indexedDbStore } from "./depth/store";
 import { LensOverlay } from "./Overlay";
 import { LensBlurPanel } from "./Panel";
 import { DEPTH_KEY, EXT_ID, PARAM, STAGE_ID } from "./params";
+import { problemText } from "./problem";
 import { api, initRuntime } from "./rt";
 import type { DevelopState, SafelightAPI } from "./safelight";
 import { lensBlurStage } from "./stage";
@@ -97,7 +98,7 @@ export function activate(host: SafelightAPI): void {
       const id = m.type === "edit-update" ? m.payload.photoId : null;
       if (id && id !== host.stores.useDevelopStore.getState().photoId) host.dropStageTextureVariants(STAGE_ID, DEPTH_KEY, id);
     }),
-    c.onError((error) => ui().setState({ error })),
+    c.onError((_message, error) => ui().setState({ error: problemText(error, host.i18n.t) })),
     // A depth made (or let go of, for another photo) settles what was reported before it.
     c.onChange(() => ui().setState({ error: null })),
     // Depth Range masks draw from the open photo's depth.
