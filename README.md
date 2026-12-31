@@ -79,8 +79,9 @@ photo draws with a depth of its own. A photo pasted onto has its
 depth estimated when you open it in Develop; exporting it before then fails
 with a note saying so. The same goes for a photo whose file you save again in
 another app: its depth is estimated again the next time it is open, and your
-settings and strokes stay. On Safelight before 3.3.1, a file saved again at
-exactly the same size isn't noticed.
+settings and strokes stay. Until then, its Library preview shows the photo
+without the blur. On Safelight before 3.3.1, a file saved again at exactly the
+same size isn't noticed.
 
 Each estimated depth is saved with its photo in the project, so `safelight`
 on the command line exports it too. It can't make a new estimate, though: the

@@ -13,7 +13,9 @@
 //
 // The model's estimate is kept with the photo (photo-data.ts); a virtual copy
 // shares its original's, since they share a source. The simple depth is made
-// again whenever it is needed.
+// again whenever it is needed. An estimate from a file saved again is noted in
+// the photo's edit (PARAM.found), so core draws the grid preview it refused
+// while there was none.
 
 import { autoBand, depthHistogram } from "./model";
 import { depthTexture, type DepthMap } from "./depth/map";
@@ -21,7 +23,7 @@ import { WorkerEstimator, fitTo, simpleDepthFor, type DepthEstimator, type Depth
 import { MODEL, downloadModel, loadModel } from "./depth/model-file";
 import { DEPTH_DATA_KEY, decodeDepth, encodeDepth } from "./depth/photo-data";
 import type { ModelStore } from "./depth/store";
-import { applyStrokes, readStrokes, type DepthStroke } from "./depth/strokes";
+import { applyStrokes, readStrokes, shortHash, type DepthStroke } from "./depth/strokes";
 import { PARAM, START_AMOUNT, focalRangeDetail, methodOf, readParams } from "./params";
 import { Problem } from "./problem";
 import type { CatalogPhoto, NetworkAPI, StageTextureData } from "./safelight";
@@ -34,6 +36,8 @@ type Bag = Readonly<Record<string, unknown>>;
 export interface ControllerHost {
   photo(id: string): PhotoRecord | undefined;
   openPhotoId(): string | null;
+  /** Whether Develop is on screen: only then do the open photo's pixels arrive. */
+  inDevelop(): boolean;
   openBag(): Bag;
   setBag(patch: Record<string, unknown>): void;
   commit(label: string, detail?: string): Promise<void>;
@@ -61,6 +65,10 @@ export function sourceKeyOf(photo: PhotoRecord, contents?: string): string {
   const key = `${photo.copyOf ?? photo.id}|${photo.relPath}|${photo.fileSize}|${photo.rotation ?? 0}`;
   return contents === undefined ? key : `${key}|${contents}`;
 }
+
+/** What PARAM.found names a file's `contents` by: 24 bits, which a float holds. */
+const foundIn = (contents: string | undefined): number | undefined =>
+  contents === undefined ? undefined : parseInt(shortHash(contents), 36) >>> 8;
 
 const signatureOf = (method: DepthMethod, sourceKey: string, strokes: readonly DepthStroke[]): string =>
   `${method}|${sourceKey}|${JSON.stringify(strokes)}`;
@@ -230,14 +238,17 @@ export class LensBlurController {
   };
 
   /** The open photo's depth for a frame of core's, which waits for the photo's
-   *  pixels where they are still to come, rather than be drawn without its blur. */
+   *  pixels where they are still to come, rather than be drawn without its blur,
+   *  and is refused once another photo opens or Develop is left. */
   private async openBase(photo: PhotoRecord, method: DepthMethod, signal: AbortSignal): Promise<DepthMap> {
     for (;;) {
+      const pixels = this.host.openPhotoId() === photo.id ? this.sourcePixels() : null;
       try {
-        return await this.base(this.host.photo(photo.id) ?? photo, method, this.sourcePixels(), true);
+        return await this.base(this.host.photo(photo.id) ?? photo, method, pixels, true);
       } catch (e) {
         if (!(e instanceof AwaitingPixels) || signal.aborted) throw e;
       }
+      if (this.host.openPhotoId() !== photo.id || !this.host.inDevelop()) throw new Problem(NO_DEPTH_YET);
       if (this.sourcePixels()) continue;
       await new Promise<void>((resolve) => {
         this.waiting.push(resolve);
@@ -315,6 +326,11 @@ export class LensBlurController {
       this.kept.add(`${photo.id}|${sourceKey}`);
     }
     this.changed();
+    const found = foundIn(this.host.contentsRevision(photo));
+    if (method === "model" && bag[PARAM.found] !== found) {
+      this.host.setBag({ [PARAM.found]: found });
+      await this.host.commit("Lens Blur: depth found");
+    }
   }
 
   private openPhoto(): PhotoRecord {

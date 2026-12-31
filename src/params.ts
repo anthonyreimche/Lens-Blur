@@ -17,6 +17,11 @@ export const METHOD_KEY = "method";
 /** The refine strokes, a DepthStroke[] (strokes.ts), beside the uniforms. */
 export const REFINE_KEY = "refine";
 
+/** The contents of a file saved again that the photo's depth was estimated from,
+ *  as a number; absent for a file as it was imported. No shader reads it: core
+ *  draws an edited photo's grid preview again when a computed value changes. */
+export const FOUND_KEY = "found";
+
 export const qualified = (key: string): string => `${STAGE_ID}.${key}`;
 
 export const PARAM = {
@@ -28,6 +33,7 @@ export const PARAM = {
   view: qualified("view"),
   method: qualified(METHOD_KEY),
   refine: qualified(REFINE_KEY),
+  found: qualified(FOUND_KEY),
 } as const;
 
 /** Bokeh shapes, by the int the shader takes. */

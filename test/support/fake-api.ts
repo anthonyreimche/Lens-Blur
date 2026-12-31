@@ -79,6 +79,8 @@ export interface Rig {
   /** Provided variants let go of, as "{stageId}.{key}#{variant}". */
   dropped: string[];
   catalog: Pick<StoreApi<{ photos: FakePhoto[] }>, "setState">;
+  /** The module on screen. */
+  ui: Pick<StoreApi<{ activeModule: string }>, "setState">;
   /** The open photo's source arrives. */
   arrive(): void;
   /** Sends a message as another part of the app broadcasts it. */
@@ -144,6 +146,7 @@ export function fakeApi(initial: Record<string, unknown> = {}, { language = "en"
       { id: OTHER_ID, relPath: "a/IMG_2.CR2", fileSize: 1000, rotation: 0 },
     ],
   }));
+  const ui = create<{ activeModule: string }>()(() => ({ activeModule: "develop" }));
   const pixels = () => ({ data: new Uint8ClampedArray(64 * 48 * 4).fill(100), width: 64, height: 48 });
   let source = pixels();
   const arrivals = new Set<() => void>();
@@ -286,7 +289,7 @@ export function fakeApi(initial: Record<string, unknown> = {}, { language = "en"
         return { x: (clientX - r.left) / zoom, y: (clientY - r.top) / zoom };
       },
     },
-    stores: { useDevelopStore: develop, useCatalogStore: catalog, create },
+    stores: { useDevelopStore: develop, useCatalogStore: catalog, useUIStore: ui, create },
     catalog: {
       getEditState: async () => null,
       // As core's, from 3.3.1.
@@ -308,6 +311,7 @@ export function fakeApi(initial: Record<string, unknown> = {}, { language = "en"
     textures,
     dropped,
     catalog,
+    ui,
     arrive: () => {
       source = pixels();
       for (const listener of arrivals) listener();

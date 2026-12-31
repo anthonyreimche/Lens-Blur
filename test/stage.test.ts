@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { INLINE_GLSL, INLINE_HELPERS, MAX_LEVELS, PASSES, PASS_HELPERS, TAPS } from "../src/glsl";
-import { DEPTH_KEY, STAGE_ID, UNIFORM_KEYS, focalRangeDetail } from "../src/params";
+import { DEPTH_KEY, FOUND_KEY, STAGE_ID, UNIFORM_KEYS, focalRangeDetail } from "../src/params";
 import { lensBlurStage } from "../src/stage";
 import { fetchBudget, inlineFetches } from "./support/fetch-budget";
 
@@ -20,7 +20,8 @@ describe("the stage", () => {
   });
 
   it("declares every value the bag keeps, and the depth map as a texture of each photo's own", () => {
-    expect(stage.uniforms.map((u) => u.key)).toEqual([...UNIFORM_KEYS]);
+    expect(stage.uniforms.filter((u) => !u.computed).map((u) => u.key)).toEqual([...UNIFORM_KEYS]);
+    expect(stage.uniforms.filter((u) => u.computed).map((u) => u.key)).toEqual([FOUND_KEY]);
     expect(stage.textures).toEqual([{ key: DEPTH_KEY, kind: "dynamic", perPhoto: true }]);
   });
 

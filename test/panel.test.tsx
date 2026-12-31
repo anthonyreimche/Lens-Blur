@@ -84,6 +84,14 @@ describe("a photo whose file was saved again", () => {
     await waitFor(() => expect(rig.textures.size).toBe(1));
   });
 
+  it("has no frame wait for the open one's pixels once Develop is left", async () => {
+    const rig = start({ ...WITH_DEPTH, [PARAM.method]: "model" });
+    change(rig, PHOTO_ID, { fileRevision: "05bc46639c409371.mybb2exm" });
+    const asked = rig.providers.get(`${STAGE_ID}.depth`)!(PHOTO_ID, new AbortController().signal);
+    act(() => rig.ui.setState({ activeModule: "library" }));
+    await expect(asked).rejects.toThrow(/no depth for this photo yet/);
+  });
+
   it("changes nothing on a Safelight that can't tell", () => {
     const rig = fakeApi({}, { safelight: "3.2.11" });
     activate(rig.api);

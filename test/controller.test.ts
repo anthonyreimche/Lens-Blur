@@ -42,6 +42,7 @@ interface RigOptions {
 
 function rig(opts: RigOptions = {}) {
   let open: string | null = A.id;
+  let inDevelop = true;
   let source = pixels();
   const contents: Record<string, string> = {};
   const bags: Record<string, Record<string, unknown>> = { [A.id]: {}, [B.id]: {}, [COPY.id]: {} };
@@ -59,6 +60,7 @@ function rig(opts: RigOptions = {}) {
   const host: ControllerHost = {
     photo: (id) => [A, B, COPY].find((p) => p.id === id),
     openPhotoId: () => open,
+    inDevelop: () => inDevelop,
     openBag: () => (open ? bags[open] : {}),
     setBag: (patch) => {
       if (!open) return;
@@ -94,6 +96,7 @@ function rig(opts: RigOptions = {}) {
     data,
     bag: (id = A.id) => bags[id],
     open: (id: string | null) => (open = id),
+    showDevelop: (shown: boolean) => void (inDevelop = shown),
     /** Another program saves over a photo's file, and Safelight reads it again. */
     save: (id: string, revision: string) => void (contents[id] = revision),
     /** The open photo's source arrives. */
@@ -313,7 +316,7 @@ describe("a photo whose file was saved again", () => {
     await r.controller.syncOpen();
     expect(r.estimates).toHaveLength(1);
     expect(centre(r.textures.get(A.id)!)).toBeGreaterThan(0.65);
-    expect(r.log).toEqual(["keep 0b"]);
+    expect(r.log).toEqual(["keep 0b", `set 0b ${PARAM.found}`, "commit 0b Lens Blur: depth found"]);
     const next = new LensBlurController(r.host, modelStore(null));
     await next.syncOpen();
     expect(next.openMap()).not.toBeNull();
@@ -366,6 +369,61 @@ describe("a photo whose file was saved again", () => {
     await expect(asked).rejects.toThrow(/no depth for this photo yet|couldn't/);
   });
 
+  it("is never estimated from the pixels of a photo opened while its frame waits", async () => {
+    let finish = () => {};
+    const slow = new Promise<void>((resolve) => (finish = resolve));
+    const r = rig({ model: true, estimate: () => slow.then(() => FLAT(0.3)) });
+    r.setBag(A.id, MODEL_BLUR);
+    r.setBag(B.id, MODEL_BLUR);
+    r.open(B.id);
+    void r.controller.syncOpen();
+    await vi.waitFor(() => expect(r.estimates).toHaveLength(1));
+    r.open(A.id);
+    r.controller.sourceChanged();
+    const asked = r.controller.provide(A.id, signal()).catch((e: Error) => e.message);
+    r.open(B.id);
+    r.controller.sourceChanged();
+    r.arrive();
+    const synced = r.controller.syncOpen();
+    finish();
+    await synced;
+    expect(await asked).toMatch(/no depth for this photo yet/);
+    expect(r.estimates).toHaveLength(1);
+  });
+
+  it("refuses its frame in the Library, where its new pixels don't arrive, rather than have it wait", async () => {
+    const r = released();
+    r.showDevelop(false);
+    savedAgain(r);
+    await expect(r.controller.provide(A.id, signal())).rejects.toThrow(/no depth for this photo yet/);
+    r.showDevelop(true);
+    const asked = r.controller.provide(A.id, signal());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    r.showDevelop(false);
+    void r.controller.syncOpen();
+    await expect(asked).rejects.toThrow(/no depth for this photo yet/);
+    expect(r.estimates).toEqual([]);
+  });
+
+  it("notes the contents its depth was found in once, so core draws the grid preview refused until then", async () => {
+    const r = released();
+    savedAgain(r);
+    r.arrive();
+    await r.controller.syncOpen();
+    const first = r.bag()[PARAM.found];
+    expect(first).toEqual(expect.any(Number));
+    expect(Math.fround(first as number)).toBe(first);
+    r.setBag(A.id, { [PARAM.refine]: [STROKE] });
+    await r.controller.syncOpen();
+    expect(r.log.filter((l) => l.startsWith("commit"))).toHaveLength(1);
+    r.save(A.id, "05bc46639c409371.mybb2exm");
+    r.controller.sourceChanged();
+    r.arrive();
+    await r.controller.syncOpen();
+    expect(r.bag()[PARAM.found]).not.toBe(first);
+    expect(r.log.filter((l) => l.startsWith("commit"))).toHaveLength(2);
+  });
+
   it("is estimated though something asked for its depth just before the pixels arrived", async () => {
     const r = released();
     savedAgain(r);
@@ -384,6 +442,7 @@ describe("a photo whose file was saved again", () => {
     r.arrive();
     await r.controller.syncOpen();
     expect(r.textures.get(A.id)).not.toBe(before);
+    expect(r.log).toEqual([]);
   });
 
   it("isn't drawn with its old depth while closed, nor is its virtual copy", async () => {

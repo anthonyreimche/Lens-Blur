@@ -7,7 +7,7 @@
 // needs none of them.
 
 import { INLINE_GLSL, INLINE_HELPERS, MAX_LEVELS, PASSES } from "./glsl";
-import { DEFAULTS, DEPTH_KEY, FOCAL_EDGE_DISPLAY, RANGES, SHAPES, SHAPE_LABELS, STAGE_ID, type UniformKey } from "./params";
+import { DEFAULTS, DEPTH_KEY, FOCAL_EDGE_DISPLAY, FOUND_KEY, RANGES, SHAPES, SHAPE_LABELS, STAGE_ID, type UniformKey } from "./params";
 import type { ProcessingStageContribution, UniformDeclaration } from "./safelight";
 
 const UNIFORMS: Record<UniformKey, UniformDeclaration> = {
@@ -33,7 +33,7 @@ export function lensBlurStage(): ProcessingStageContribution {
     space: { encoding: "linear", primaries: "rec709" },
     glsl: INLINE_GLSL,
     helpers: INLINE_HELPERS,
-    uniforms: Object.values(UNIFORMS),
+    uniforms: [...Object.values(UNIFORMS), { key: FOUND_KEY, glslType: "float", default: 0, computed: true }],
     textures: [{ key: DEPTH_KEY, kind: "dynamic", perPhoto: true }],
     passes: [
       { channels: 4, glsl: base.glsl, helpers: base.helpers, iterations: { key: "amount", max: 1 }, uniforms: passUniforms("boost") },

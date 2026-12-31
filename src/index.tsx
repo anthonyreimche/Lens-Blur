@@ -61,6 +61,7 @@ export function hostFor(host: SafelightAPI): ControllerHost {
   return {
     photo: (id) => host.stores.useCatalogStore.getState().photos.find((p) => p.id === id),
     openPhotoId: () => dev().photoId,
+    inDevelop: () => host.stores.useUIStore.getState().activeModule === "develop",
     openBag: () => dev().paramBag,
     setBag: (patch) => dev().setDynParams(patch),
     commit: (label, detail) => dev().commitEdit(label, detail ? { detail } : undefined),
@@ -134,6 +135,8 @@ export function activate(host: SafelightAPI): void {
         }
       }
     }),
+    // A frame waiting for the open photo's pixels waits no longer once Develop is left.
+    host.stores.useUIStore.subscribe((s, prev) => s.activeModule !== prev.activeModule && sync()),
     c.onError((_message, error) => ui().setState({ error: problemText(error, host.i18n.t) })),
     // A depth made (or let go of, for another photo) settles what was reported before it.
     c.onChange(() => ui().setState({ error: null })),
