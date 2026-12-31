@@ -5,7 +5,7 @@ import { DepthHistogram } from "../src/DepthStrip";
 import { activate, deactivate, PANEL_ID } from "../src/index";
 import { PARAM, SHAPES, STAGE_ID } from "../src/params";
 import { BRUSH_START_OPACITY, ui } from "../src/store";
-import { fakeApi, PHOTO_ID, type Rig } from "./support/fake-api";
+import { fakeApi, OTHER_ID, PHOTO_ID, type Rig } from "./support/fake-api";
 
 function start(initial: Record<string, unknown> = {}): Rig {
   const rig = fakeApi(initial);
@@ -58,6 +58,36 @@ describe("other photos' edits", () => {
     const rig = start();
     act(() => rig.broadcast({ type: "edit-update", payload: { photoId: PHOTO_ID } }));
     act(() => rig.broadcast({ type: "edit-update", payload: { photoId: null } }));
+    expect(rig.dropped).toEqual([]);
+  });
+});
+
+describe("a photo whose file was saved again", () => {
+  const change = (rig: Rig, id: string, over: object) =>
+    act(() => rig.catalog.setState((s) => ({ photos: s.photos.map((p) => (p.id === id ? { ...p, ...over } : p)) })));
+
+  it("lets go of what core holds for it, not for one read again unchanged", () => {
+    const rig = start();
+    change(rig, OTHER_ID, { rating: 3 });
+    change(rig, OTHER_ID, { fileRevision: "c7028d94d949fde5" });
+    expect(rig.dropped).toEqual([]);
+    change(rig, OTHER_ID, { fileRevision: "05bc46639c409371.mybb2exm" });
+    expect(rig.dropped).toEqual([`${STAGE_ID}.depth#${OTHER_ID}`]);
+  });
+
+  it("takes the open one's depth down until its new pixels arrive", async () => {
+    const rig = start(WITH_DEPTH);
+    await waitFor(() => expect(rig.textures.size).toBe(1));
+    change(rig, PHOTO_ID, { fileRevision: "05bc46639c409371.mybb2exm" });
+    await waitFor(() => expect(rig.textures.size).toBe(0));
+    act(() => rig.arrive());
+    await waitFor(() => expect(rig.textures.size).toBe(1));
+  });
+
+  it("changes nothing on a Safelight that can't tell", () => {
+    const rig = fakeApi({}, { safelight: "3.2.11" });
+    activate(rig.api);
+    change(rig, OTHER_ID, { fileRevision: "05bc46639c409371.mybb2exm" });
     expect(rig.dropped).toEqual([]);
   });
 });

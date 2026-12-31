@@ -8,7 +8,7 @@
 // keep the props that matter to a test (title, active, disabled).
 
 import * as React from "react";
-import { create } from "zustand";
+import { create, type StoreApi } from "zustand";
 import type {
   BroadcastMessage,
   CanvasTool,
@@ -25,6 +25,16 @@ import type {
 type Provide = (variant: string, signal: AbortSignal) => Promise<StageTextureData | null>;
 
 export const PHOTO_ID = "0b9c4e1e-1111-4222-8333-944455556666";
+export const OTHER_ID = "7d1f0000-1111-4222-8333-944455556666";
+
+interface FakePhoto {
+  id: string;
+  relPath: string;
+  fileSize: number;
+  rotation: number;
+  /** From Safelight 3.3.1. */
+  fileRevision?: string;
+}
 
 /** The official brush's defaults as the fake hands them out. */
 export const BRUSH_DEFAULTS = Object.freeze({ size: 0.08, feather: 0.5, opacity: 1, flow: 1 });
@@ -68,6 +78,9 @@ export interface Rig {
   textures: Map<string, StageTextureData>;
   /** Provided variants let go of, as "{stageId}.{key}#{variant}". */
   dropped: string[];
+  catalog: Pick<StoreApi<{ photos: FakePhoto[] }>, "setState">;
+  /** The open photo's source arrives. */
+  arrive(): void;
   /** Sends a message as another part of the app broadcasts it. */
   broadcast(message: BroadcastMessage): void;
   /** Mask component kinds registered, by name. */
@@ -92,7 +105,7 @@ const fill = (text: string, values?: Readonly<Record<string, string | number>>):
 
 type Props = Record<string, unknown> & { children?: React.ReactNode };
 
-export function fakeApi(initial: Record<string, unknown> = {}, { language = "en", messages = {} as Record<string, string> } = {}): Rig {
+export function fakeApi(initial: Record<string, unknown> = {}, { language = "en", messages = {} as Record<string, string>, safelight = "3.3.1" as "3.2.11" | "3.3.1" } = {}): Rig {
   const asked = new Set<string>();
   const t = (key: string, values?: Readonly<Record<string, string | number>>): string => {
     asked.add(key);
@@ -125,7 +138,15 @@ export function fakeApi(initial: Record<string, unknown> = {}, { language = "en"
       }),
     commitEdit: async (label, options) => void (commits.push(label), details.push(options?.detail)),
   }));
-  const catalog = create(() => ({ photos: [{ id: PHOTO_ID, relPath: "a/IMG_1.CR2", fileSize: 1000, rotation: 0 }] }));
+  const catalog = create<{ photos: FakePhoto[] }>()(() => ({
+    photos: [
+      { id: PHOTO_ID, relPath: "a/IMG_1.CR2", fileSize: 1000, rotation: 0 },
+      { id: OTHER_ID, relPath: "a/IMG_2.CR2", fileSize: 1000, rotation: 0 },
+    ],
+  }));
+  const pixels = () => ({ data: new Uint8ClampedArray(64 * 48 * 4).fill(100), width: 64, height: 48 });
+  let source = pixels();
+  const arrivals = new Set<() => void>();
   const canvas = create<{ held: CanvasTool | null; view: Record<string, unknown> | null }>()(() => ({ held: null, view: null }));
   const sliderProps = new Map<number, SliderProps>();
   const markerStripProps = new Map<string, MarkerStripProps>();
@@ -244,10 +265,13 @@ export function fakeApi(initial: Record<string, unknown> = {}, { language = "en"
       useCanvasToolHeld: () => canvas((s) => s.held !== null),
       setCanvasTool: (t: CanvasTool | null) => canvas.setState({ held: t }),
       setViewValues: (v: Record<string, unknown> | null) => canvas.setState({ view: v }),
-      sourcePixels: () => ({ data: new Uint8ClampedArray(64 * 48 * 4).fill(100), width: 64, height: 48 }),
+      sourcePixels: () => source,
       renderPhotoFrame: async () => null,
       setCanvasCursor: () => () => undefined,
-      onSourcePixels: () => () => undefined,
+      onSourcePixels: (listener: () => void) => {
+        arrivals.add(listener);
+        return () => arrivals.delete(listener);
+      },
       getPhotoData: async () => null,
       putPhotoData: () => undefined,
       useDevelopOverlay: () => overlay,
@@ -263,7 +287,11 @@ export function fakeApi(initial: Record<string, unknown> = {}, { language = "en"
       },
     },
     stores: { useDevelopStore: develop, useCatalogStore: catalog, create },
-    catalog: { getEditState: async () => null },
+    catalog: {
+      getEditState: async () => null,
+      // As core's, from 3.3.1.
+      contentsRevision: safelight === "3.2.11" ? undefined : ({ fileRevision }: FakePhoto) => (fileRevision?.includes(".") ? fileRevision : undefined),
+    },
   };
 
   return {
@@ -279,6 +307,11 @@ export function fakeApi(initial: Record<string, unknown> = {}, { language = "en"
     details,
     textures,
     dropped,
+    catalog,
+    arrive: () => {
+      source = pixels();
+      for (const listener of arrivals) listener();
+    },
     maskKinds,
     refreshed,
     broadcast: (m) => {

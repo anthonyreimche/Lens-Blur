@@ -17,7 +17,7 @@ import { LensBlurPanel } from "./Panel";
 import { DEPTH_KEY, EXT_ID, PARAM, STAGE_ID } from "./params";
 import { problemText } from "./problem";
 import { api, initRuntime } from "./rt";
-import type { DevelopState, SafelightAPI } from "./safelight";
+import type { CatalogPhoto, DevelopState, SafelightAPI } from "./safelight";
 import { lensBlurStage } from "./stage";
 import { resetUi, ui } from "./store";
 
@@ -36,6 +36,26 @@ function pixelsOf(bitmap: ImageBitmap): { data: Uint8ClampedArray; width: number
   return { data: ctx.getImageData(0, 0, canvas.width, canvas.height).data, width: canvas.width, height: canvas.height };
 }
 
+/** What Safelight 3.3.1 adds; older ones can't tell a file saved again at the
+ *  same size. */
+interface Contents {
+  contentsRevision?(photo: Partial<CatalogPhoto>): string | undefined;
+}
+
+function contentsOf(host: SafelightAPI, photo: Partial<CatalogPhoto>): string | undefined {
+  const catalog: SafelightAPI["catalog"] & Contents = host.catalog;
+  return catalog.contentsRevision?.(photo);
+}
+
+/** The photos of `photos` whose file came to hold something else since `before`,
+ *  the catalogue as it was just now. */
+function savedAgain(host: SafelightAPI, photos: readonly CatalogPhoto[], before: readonly CatalogPhoto[]): CatalogPhoto[] {
+  return photos.filter((p, i) => {
+    const was = before[i];
+    return p !== was && p.id === was?.id && contentsOf(host, p) !== contentsOf(host, was);
+  });
+}
+
 export function hostFor(host: SafelightAPI): ControllerHost {
   const dev = () => host.stores.useDevelopStore.getState();
   return {
@@ -44,6 +64,7 @@ export function hostFor(host: SafelightAPI): ControllerHost {
     openBag: () => dev().paramBag,
     setBag: (patch) => dev().setDynParams(patch),
     commit: (label, detail) => dev().commitEdit(label, detail ? { detail } : undefined),
+    contentsRevision: (photo) => contentsOf(host, photo),
     sourcePixels: () => host.develop.sourcePixels(),
     renderPixels: async (id) => {
       const bitmap = await host.develop.renderPhotoFrame(id, host.develop.normalizeParams({}));
@@ -86,17 +107,32 @@ export function activate(host: SafelightAPI): void {
   for (const stop of stopWatching) stop();
   const c = running;
   const sync = () => void c.syncOpen();
+  // Core holds what it was given for a photo (or that it has none) until let go of.
+  const forget = (id: string) => host.dropStageTextureVariants(STAGE_ID, DEPTH_KEY, id);
+  const openId = () => host.stores.useDevelopStore.getState().photoId;
   const edited = (s: DevelopState, prev: DevelopState) =>
     s.photoId !== prev.photoId || s.paramBag[PARAM.method] !== prev.paramBag[PARAM.method] || s.paramBag[PARAM.refine] !== prev.paramBag[PARAM.refine];
   stopWatching = [
-    host.stores.useDevelopStore.subscribe((s, prev) => edited(s, prev) && sync()),
+    host.stores.useDevelopStore.subscribe((s, prev) => {
+      if (s.photoId !== prev.photoId) c.sourceChanged();
+      if (edited(s, prev)) sync();
+    }),
     host.develop.onSourcePixels(sync),
-    // Core holds what it was given for a photo (or that it has none) until
-    // let go of: a photo whose edit changed outside Develop (Paste Settings,
-    // Sync) is asked for again, so a pasted blur without a depth is refused.
+    // A photo whose edit changed outside Develop (Paste Settings, Sync) is
+    // asked for again, so a pasted blur without a depth is refused.
     host.events.onBroadcast((m) => {
       const id = m.type === "edit-update" ? m.payload.photoId : null;
-      if (id && id !== host.stores.useDevelopStore.getState().photoId) host.dropStageTextureVariants(STAGE_ID, DEPTH_KEY, id);
+      if (id && id !== openId()) forget(id);
+    }),
+    host.stores.useCatalogStore.subscribe((s, prev) => {
+      if (s.photos === prev.photos) return;
+      for (const { id } of savedAgain(host, s.photos, prev.photos)) {
+        if (id !== openId()) forget(id);
+        else {
+          c.sourceChanged();
+          sync();
+        }
+      }
     }),
     c.onError((_message, error) => ui().setState({ error: problemText(error, host.i18n.t) })),
     // A depth made (or let go of, for another photo) settles what was reported before it.

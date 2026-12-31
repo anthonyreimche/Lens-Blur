@@ -547,10 +547,11 @@ function it(e, t) {
 }
 //#endregion
 //#region src/controller.ts
-function V(e) {
-	return `${e.copyOf ?? e.id}|${e.relPath}|${e.fileSize}|${e.rotation ?? 0}`;
+function at(e, t) {
+	let n = `${e.copyOf ?? e.id}|${e.relPath}|${e.fileSize}|${e.rotation ?? 0}`;
+	return t === void 0 ? n : `${n}|${t}`;
 }
-var at = (e, t, n) => `${e}|${t}|${JSON.stringify(n)}`, ot = 6, st = "Lens Blur has no depth for this photo yet: open it in Develop to estimate it.", ct = class extends Error {
+var ot = (e, t, n) => `${e}|${t}|${JSON.stringify(n)}`, st = 6, ct = "Lens Blur has no depth for this photo yet: open it in Develop to estimate it.", V = class extends Error {
 	constructor() {
 		super("The photo is still loading.");
 	}
@@ -564,6 +565,7 @@ var at = (e, t, n) => `${e}|${t}|${JSON.stringify(n)}`, ot = 6, st = "Lens Blur 
 	bases = /* @__PURE__ */ new Map();
 	making = /* @__PURE__ */ new Map();
 	kept = /* @__PURE__ */ new Set();
+	outdated = null;
 	listeners = /* @__PURE__ */ new Set();
 	errorListeners = /* @__PURE__ */ new Set();
 	estimator = null;
@@ -571,6 +573,7 @@ var at = (e, t, n) => `${e}|${t}|${JSON.stringify(n)}`, ot = 6, st = "Lens Blur 
 	version = 0;
 	syncing = null;
 	syncAgain = !1;
+	waiting = [];
 	constructor(e, t, n = (e) => new We({ loadModel: e })) {
 		this.host = e, this.store = t, this.makeEstimator = n;
 	}
@@ -583,6 +586,16 @@ var at = (e, t, n) => `${e}|${t}|${JSON.stringify(n)}`, ot = 6, st = "Lens Blur 
 	changed() {
 		for (let e of this.listeners) e();
 	}
+	sourceChanged() {
+		this.outdated = this.host.sourcePixels();
+	}
+	sourcePixels() {
+		let e = this.host.sourcePixels();
+		return e === this.outdated ? null : (this.outdated = null, e);
+	}
+	sourceKey(e) {
+		return at(e, this.host.contentsRevision(e));
+	}
 	hasModel() {
 		return this.store.hasModel(L.sha256).catch(() => !1);
 	}
@@ -590,12 +603,12 @@ var at = (e, t, n) => `${e}|${t}|${JSON.stringify(n)}`, ot = 6, st = "Lens Blur 
 		return qe(this.host.network, this.store);
 	}
 	remember(e, t) {
-		for (this.bases.delete(e), this.bases.set(e, t); this.bases.size > ot;) this.bases.delete(this.bases.keys().next().value);
+		for (this.bases.delete(e), this.bases.set(e, t); this.bases.size > st;) this.bases.delete(this.bases.keys().next().value);
 	}
 	base(e, t, n, r = !1) {
-		let i = `${t}|${V(e)}`, a = this.bases.get(i);
+		let i = `${t}|${this.sourceKey(e)}`, a = this.bases.get(i);
 		if (a) return this.remember(i, a), Promise.resolve(a);
-		let o = `${i}|${r}`, s = this.making.get(o);
+		let o = `${i}|${n !== null}|${r && t === "simple"}`, s = this.making.get(o);
 		if (s) return s;
 		let c = this.make(e, t, n, r);
 		return this.making.set(o, c), c.then((e) => {
@@ -605,17 +618,17 @@ var at = (e, t, n) => `${e}|${t}|${JSON.stringify(n)}`, ot = 6, st = "Lens Blur 
 	async make(e, t, n, r) {
 		let i = e.id === this.host.openPhotoId();
 		if (t === "simple") {
-			if (i && !n && !r) throw new ct();
+			if (i && !n && !r) throw new V();
 			let t = n ?? await this.host.renderPixels(e.id);
 			if (!t) throw new k("Lens Blur couldn't read the photo to make its depth.");
 			return ze(t);
 		}
-		let a = V(e);
+		let a = this.sourceKey(e);
 		for (let t of e.copyOf ? [e.id, e.copyOf] : [e.id]) {
 			let n = it(await this.host.photoData(et, t).catch(() => null), a);
 			if (n) return t === e.id && this.kept.add(`${e.id}|${a}`), n;
 		}
-		if (!n) throw i ? new ct() : new k(st);
+		if (!n) throw i ? new V() : new k(ct);
 		if (!await this.hasModel()) throw new k("Lens Blur's depth model isn't downloaded yet: choose Estimate depth in its panel.");
 		return this.estimator ??= this.makeEstimator(() => Je(this.store)), Be(await this.estimator.estimate(n), n);
 	}
@@ -624,21 +637,33 @@ var at = (e, t, n) => `${e}|${t}|${JSON.stringify(n)}`, ot = 6, st = "Lens Blur 
 		if (!n) return null;
 		let r = e === this.host.openPhotoId(), i = r ? this.host.openBag() : await this.host.savedBag(e), a = O(i);
 		if (!a) {
-			if (D(i ?? {}).amount >= .5) throw new k(st);
+			if (D(i ?? {}).amount >= .5) throw new k(ct);
 			return null;
 		}
-		let o = await this.base(n, a, r ? this.host.sourcePixels() : null, !0);
+		let o = await (r ? this.openBase(n, a, t) : this.base(n, a, null, !0));
 		return t.aborted ? null : Fe(z(o, R(i?.[S.refine])));
 	};
+	async openBase(e, t, n) {
+		for (;;) {
+			try {
+				return await this.base(this.host.photo(e.id) ?? e, t, this.sourcePixels(), !0);
+			} catch (e) {
+				if (!(e instanceof V) || n.aborted) throw e;
+			}
+			this.sourcePixels() || await new Promise((e) => {
+				this.waiting.push(e), n.addEventListener("abort", () => e(), { once: !0 });
+			});
+		}
+	}
 	async depthOf(e) {
 		let t = this.host.photo(e);
 		if (!t) return null;
 		let n = e === this.host.openPhotoId(), r = n ? this.host.openBag() : await this.host.savedBag(e), i = O(r);
 		if (!i) return null;
 		let a = R(r?.[S.refine]), o = this.shown;
-		if (n && o?.photoId === e && o.sig === at(i, V(t), a)) return o.map;
+		if (n && o?.photoId === e && o.sig === ot(i, this.sourceKey(t), a)) return o.map;
 		try {
-			return z(await this.base(t, i, n ? this.host.sourcePixels() : null), a);
+			return z(await this.base(t, i, n ? this.sourcePixels() : null), a);
 		} catch {
 			return null;
 		}
@@ -650,7 +675,7 @@ var at = (e, t, n) => `${e}|${t}|${JSON.stringify(n)}`, ot = 6, st = "Lens Blur 
 				try {
 					await this.syncOnce();
 				} catch (e) {
-					if (e instanceof ct) continue;
+					if (e instanceof V) continue;
 					let t = e instanceof Error ? e.message : String(e);
 					for (let n of this.errorListeners) n(t, e);
 				}
@@ -659,26 +684,23 @@ var at = (e, t, n) => `${e}|${t}|${JSON.stringify(n)}`, ot = 6, st = "Lens Blur 
 		})(), this.syncing;
 	}
 	async syncOnce() {
-		let e = this.host.openPhotoId();
-		this.shown && this.shown.photoId !== e && (this.host.setTexture(this.shown.photoId, null), this.shown = null, this.changed());
-		let t = e ? this.host.photo(e) : void 0, n = this.host.openBag(), r = O(n);
-		if (!t || !r) {
-			this.shown && (this.host.setTexture(this.shown.photoId, null), this.shown = null, this.changed());
-			return;
-		}
-		let i = R(n[S.refine]), a = V(t), o = at(r, a, i);
+		for (let e of this.waiting.splice(0)) e();
+		let e = this.host.openPhotoId(), t = e ? this.host.photo(e) : void 0, n = this.host.openBag(), r = O(n), i = t ? this.sourceKey(t) : null;
+		if (this.shown && (!r || this.shown.photoId !== e || this.shown.sourceKey !== i) && (this.host.setTexture(this.shown.photoId, null), this.shown = null, this.changed()), !t || !r || i === null) return;
+		let a = R(n[S.refine]), o = ot(r, i, a);
 		if (this.shown?.sig === o) return;
-		let s = await this.base(t, r, this.host.sourcePixels());
-		if (this.host.openPhotoId() !== t.id) return;
-		let c = z(s, i);
+		let s = await this.base(t, r, this.sourcePixels());
+		if (this.host.openPhotoId() !== t.id || this.sourceKey(this.host.photo(t.id) ?? t) !== i) return;
+		let c = z(s, a);
 		this.host.setTexture(t.id, {
 			...Fe(c),
 			version: ++this.version
 		}), this.shown = {
 			photoId: t.id,
+			sourceKey: i,
 			sig: o,
 			map: c
-		}, r === "model" && !this.kept.has(`${t.id}|${a}`) && (this.host.putOpenPhotoData(et, rt(s, a)), this.kept.add(`${t.id}|${a}`)), this.changed();
+		}, r === "model" && !this.kept.has(`${t.id}|${i}`) && (this.host.putOpenPhotoData(et, rt(s, i)), this.kept.add(`${t.id}|${i}`)), this.changed();
 	}
 	openPhoto() {
 		let e = this.host.openPhotoId(), t = e ? this.host.photo(e) : void 0;
@@ -689,7 +711,7 @@ var at = (e, t, n) => `${e}|${t}|${JSON.stringify(n)}`, ot = 6, st = "Lens Blur 
 		return O(this.host.openBag());
 	}
 	async estimateOpen(e, { startBlur: t = !0 } = {}) {
-		let n = this.openPhoto(), r = this.host.sourcePixels();
+		let n = this.openPhoto(), r = this.sourcePixels();
 		if (!r) throw new k("The photo is still loading: try again in a moment.");
 		let i = await this.base(n, e, r);
 		if (this.host.openPhotoId() !== n.id) return;
@@ -715,7 +737,7 @@ var at = (e, t, n) => `${e}|${t}|${JSON.stringify(n)}`, ot = 6, st = "Lens Blur 
 		return t ? te(t, e) : null;
 	}
 	dispose() {
-		this.shown && this.host.setTexture(this.shown.photoId, null), this.estimator?.dispose(), this.estimator = null, this.listeners.clear(), this.errorListeners.clear(), this.bases.clear(), this.shown = null;
+		this.shown && this.host.setTexture(this.shown.photoId, null), this.estimator?.dispose(), this.estimator = null, this.listeners.clear(), this.errorListeners.clear(), this.bases.clear(), this.waiting = [], this.shown = null;
 	}
 }, dt = "depth", H = Object.freeze({
 	far: 0,
@@ -1600,7 +1622,16 @@ function Qt(e) {
 		height: t.height
 	}) : null;
 }
-function $t(e) {
+function $t(e, t) {
+	return e.catalog.contentsRevision?.(t);
+}
+function en(e, t, n) {
+	return t.filter((t, r) => {
+		let i = n[r];
+		return t !== i && t.id === i?.id && $t(e, t) !== $t(e, i);
+	});
+}
+function tn(e) {
 	let t = () => e.stores.useDevelopStore.getState();
 	return {
 		photo: (t) => e.stores.useCatalogStore.getState().photos.find((e) => e.id === t),
@@ -1608,6 +1639,7 @@ function $t(e) {
 		openBag: () => t().paramBag,
 		setBag: (e) => t().setDynParams(e),
 		commit: (e, n) => t().commitEdit(e, n ? { detail: n } : void 0),
+		contentsRevision: (t) => $t(e, t),
 		sourcePixels: () => e.develop.sourcePixels(),
 		renderPixels: async (t) => {
 			let n = await e.develop.renderPhotoFrame(t, e.develop.normalizeParams({}));
@@ -1623,12 +1655,12 @@ function $t(e) {
 		network: e.network
 	};
 }
-function en() {
+function nn() {
 	let e = j.stores.useDevelopStore.getState();
 	e.setDynParams(Object.fromEntries(Object.values(S).map((e) => [e, void 0]))), e.commitEdit("Lens Blur reset", { detail: "All settings" });
 }
-function tn(e) {
-	ue(e), $?.dispose(), $ = new ut($t(e), xt()), ge($, St), e.registerProcessingStage(Yt()), e.setStageTextureProvider(y, b, $.provide), e.registerPanel({
+function rn(e) {
+	ue(e), $?.dispose(), $ = new ut(tn(e), xt()), ge($, St), e.registerProcessingStage(Yt()), e.setStageTextureProvider(y, b, $.provide), e.registerPanel({
 		id: Xt,
 		title: "Lens Blur",
 		component: It,
@@ -1638,27 +1670,32 @@ function tn(e) {
 			width: 280
 		},
 		modules: ["develop"],
-		onReset: en
+		onReset: nn
 	}), e.develop.registerMaskComponentKind(vt($)), be().catch(() => void 0);
 	for (let e of Zt) e();
-	let t = $, n = () => void t.syncOpen(), r = (e, t) => e.photoId !== t.photoId || e.paramBag[S.method] !== t.paramBag[S.method] || e.paramBag[S.refine] !== t.paramBag[S.refine];
+	let t = $, n = () => void t.syncOpen(), r = (t) => e.dropStageTextureVariants(y, b, t), i = () => e.stores.useDevelopStore.getState().photoId, a = (e, t) => e.photoId !== t.photoId || e.paramBag[S.method] !== t.paramBag[S.method] || e.paramBag[S.refine] !== t.paramBag[S.refine];
 	Zt = [
-		e.stores.useDevelopStore.subscribe((e, t) => r(e, t) && n()),
+		e.stores.useDevelopStore.subscribe((e, r) => {
+			e.photoId !== r.photoId && t.sourceChanged(), a(e, r) && n();
+		}),
 		e.develop.onSourcePixels(n),
-		e.events.onBroadcast((t) => {
-			let n = t.type === "edit-update" ? t.payload.photoId : null;
-			n && n !== e.stores.useDevelopStore.getState().photoId && e.dropStageTextureVariants(y, b, n);
+		e.events.onBroadcast((e) => {
+			let t = e.type === "edit-update" ? e.payload.photoId : null;
+			t && t !== i() && r(t);
+		}),
+		e.stores.useCatalogStore.subscribe((a, o) => {
+			if (a.photos !== o.photos) for (let { id: s } of en(e, a.photos, o.photos)) s === i() ? (t.sourceChanged(), n()) : r(s);
 		}),
 		t.onError((t, n) => M().setState({ error: le(n, e.i18n.t) })),
 		t.onChange(() => M().setState({ error: null })),
 		t.onChange(() => e.develop.refreshMaskCoverage(dt))
 	], n();
 }
-function nn() {
+function an() {
 	for (let e of Zt) e();
 	Zt = [], Ce("none"), we(!1), $?.dispose(), $ = null, j?.develop.unregisterMaskComponentKind(dt), _e(), me();
 }
 //#endregion
-export { Xt as PANEL_ID, tn as activate, nn as deactivate, $t as hostFor };
+export { Xt as PANEL_ID, rn as activate, an as deactivate, tn as hostFor };
 
 //# sourceMappingURL=index.js.map
