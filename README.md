@@ -87,6 +87,11 @@ settings and strokes stay. Until then, its Library preview shows the photo
 without the blur. On Safelight before 3.3.1, a file saved again at exactly the
 same size isn't noticed.
 
+When Fill Edges fills the corners a straighten leaves empty, a corner is
+blurred as the part of the photo it was copied from, in the light of the photo
+beside it (Safelight 3.3.1 or newer). Where the photo is sharp right up to an
+edge, a corner copied from a blurred part can still show.
+
 Each estimated depth is saved with its photo in the project, so `safelight`
 on the command line exports it too. It can't make a new estimate, though: the
 model lives in the app's own storage, which the command line doesn't see.

@@ -29,6 +29,10 @@ describe("the stage", () => {
     expect(stage.dormantWhen).toEqual({ amount: 0, view: 0 });
   });
 
+  it("carries on past an edge another extension fills, in the light the copy there was given", () => {
+    expect(stage.edgeResult).toEqual({ as: "colour", fade: 0.008 });
+  });
+
   it("draws its passes only from amount 0.5, a pyramid level more for each further point up to the last", () => {
     expect(stage.passes?.map((p) => p.iterations)).toEqual([
       { key: "amount", max: 1 },

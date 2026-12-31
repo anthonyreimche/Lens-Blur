@@ -1611,8 +1611,8 @@ if (lbPresent()) {
 		glslType: "float",
 		default: 0
 	}
-}, cn = (...e) => e.map((e) => sn[e]);
-function ln() {
+}, cn = (...e) => e.map((e) => sn[e]), ln = .008;
+function un() {
 	let [e, t, n, r] = rn;
 	return {
 		id: y,
@@ -1682,13 +1682,17 @@ function ln() {
 			amount: 0,
 			view: 0
 		},
+		edgeResult: {
+			as: "colour",
+			fade: ln
+		},
 		presetScope: "per-image"
 	};
 }
 //#endregion
 //#region src/index.tsx
-var un = `${ne}.panel`, $ = null, dn = [];
-function fn(e) {
+var dn = `${ne}.panel`, $ = null, fn = [];
+function pn(e) {
 	let t = new OffscreenCanvas(e.width, e.height), n = t.getContext("2d");
 	return n ? (n.drawImage(e, 0, 0), e.close(), {
 		data: n.getImageData(0, 0, t.width, t.height).data,
@@ -1696,16 +1700,16 @@ function fn(e) {
 		height: t.height
 	}) : null;
 }
-function pn(e, t) {
+function mn(e, t) {
 	return e.catalog.contentsRevision?.(t);
 }
-function mn(e, t, n) {
+function hn(e, t, n) {
 	return t.filter((t, r) => {
 		let i = n[r];
-		return t !== i && t.id === i?.id && pn(e, t) !== pn(e, i);
+		return t !== i && t.id === i?.id && mn(e, t) !== mn(e, i);
 	});
 }
-function hn(e) {
+function gn(e) {
 	let t = () => e.stores.useDevelopStore.getState();
 	return {
 		photo: (t) => e.stores.useCatalogStore.getState().photos.find((e) => e.id === t),
@@ -1714,11 +1718,11 @@ function hn(e) {
 		openBag: () => t().paramBag,
 		setBag: (e) => t().setDynParams(e),
 		commit: (e, n) => t().commitEdit(e, n ? { detail: n } : void 0),
-		contentsRevision: (t) => pn(e, t),
+		contentsRevision: (t) => mn(e, t),
 		sourcePixels: () => e.develop.sourcePixels(),
 		renderPixels: async (t) => {
 			let n = await e.develop.renderPhotoFrame(t, e.develop.normalizeParams({}));
-			return n ? fn(n) : null;
+			return n ? pn(n) : null;
 		},
 		savedBag: async (t) => {
 			let n = await e.catalog.getEditState(t);
@@ -1730,13 +1734,13 @@ function hn(e) {
 		network: e.network
 	};
 }
-function gn() {
+function _n() {
 	let e = M.stores.useDevelopStore.getState();
 	e.setDynParams(Object.fromEntries(Object.values(S).map((e) => [e, void 0]))), e.commitEdit("Lens Blur reset", { detail: "All settings" });
 }
-function _n(e) {
-	pe(e), $?.dispose(), $ = new xt(hn(e), Mt()), ye($, Nt), e.registerProcessingStage(ln()), e.setStageTextureProvider(y, b, $.provide), e.registerPanel({
-		id: un,
+function vn(e) {
+	pe(e), $?.dispose(), $ = new xt(gn(e), Mt()), ye($, Nt), e.registerProcessingStage(un()), e.setStageTextureProvider(y, b, $.provide), e.registerPanel({
+		id: dn,
 		title: "Lens Blur",
 		component: Yt,
 		defaultDock: {
@@ -1745,15 +1749,15 @@ function _n(e) {
 			width: 280
 		},
 		modules: ["develop"],
-		onReset: gn
+		onReset: _n
 	}), e.develop.registerMaskComponentKind(kt($)), Ce().catch(() => void 0);
-	for (let e of dn) e();
+	for (let e of fn) e();
 	let t = $, n = () => void t.syncOpen(), r = (t) => e.dropStageTextureVariants(y, b, t), i = () => e.stores.useDevelopStore.getState().photoId, a = (e, t) => e.photoId !== t.photoId || [
 		S.method,
 		S.estimate,
 		S.refine
 	].some((n) => e.paramBag[n] !== t.paramBag[n]);
-	dn = [
+	fn = [
 		e.stores.useDevelopStore.subscribe((e, r) => {
 			e.photoId !== r.photoId && t.sourceChanged(), a(e, r) && n();
 		}),
@@ -1763,7 +1767,7 @@ function _n(e) {
 			t && t !== i() && r(t);
 		}),
 		e.stores.useCatalogStore.subscribe((a, o) => {
-			if (a.photos !== o.photos) for (let { id: s } of mn(e, a.photos, o.photos)) s === i() ? (t.sourceChanged(), n()) : r(s);
+			if (a.photos !== o.photos) for (let { id: s } of hn(e, a.photos, o.photos)) s === i() ? (t.sourceChanged(), n()) : r(s);
 		}),
 		e.stores.useUIStore.subscribe((e, t) => e.activeModule !== t.activeModule && n()),
 		t.onError((t, n) => N().setState({ error: fe(n, e.i18n.t) })),
@@ -1771,11 +1775,11 @@ function _n(e) {
 		t.onChange(() => e.develop.refreshMaskCoverage(St))
 	], n();
 }
-function vn() {
-	for (let e of dn) e();
-	dn = [], Oe("none"), ke(!1), $?.dispose(), $ = null, M?.develop.unregisterMaskComponentKind(St), be(), _e();
+function yn() {
+	for (let e of fn) e();
+	fn = [], Oe("none"), ke(!1), $?.dispose(), $ = null, M?.develop.unregisterMaskComponentKind(St), be(), _e();
 }
 //#endregion
-export { un as PANEL_ID, _n as activate, vn as deactivate, hn as hostFor };
+export { dn as PANEL_ID, vn as activate, yn as deactivate, gn as hostFor };
 
 //# sourceMappingURL=index.js.map

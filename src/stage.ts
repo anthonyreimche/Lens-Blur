@@ -21,6 +21,9 @@ const UNIFORMS: Record<UniformKey, UniformDeclaration> = {
 
 const passUniforms = (...keys: UniformKey[]): UniformDeclaration[] => keys.map((k) => UNIFORMS[k]);
 
+/** A share of the photo's long edge. */
+const EDGE_FADE = 0.008;
+
 export function lensBlurStage(): ProcessingStageContribution {
   const [base, levels, gather, smooth] = PASSES;
   return {
@@ -48,6 +51,9 @@ export function lensBlurStage(): ProcessingStageContribution {
       { channels: 4, glsl: smooth.glsl, helpers: smooth.helpers, iterations: { key: "amount", max: 1 } },
     ],
     dormantWhen: { amount: 0, view: 0 },
+    // Past the photo's edge, where another extension fills the frame, the blur
+    // beside the edge goes on for a little before the copy's own takes over.
+    edgeResult: { as: "colour", fade: EDGE_FADE },
     presetScope: "per-image",
   };
 }
