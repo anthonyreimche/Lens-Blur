@@ -112,7 +112,7 @@ export function activate(host: SafelightAPI): void {
   const forget = (id: string) => host.dropStageTextureVariants(STAGE_ID, DEPTH_KEY, id);
   const openId = () => host.stores.useDevelopStore.getState().photoId;
   const edited = (s: DevelopState, prev: DevelopState) =>
-    s.photoId !== prev.photoId || s.paramBag[PARAM.method] !== prev.paramBag[PARAM.method] || s.paramBag[PARAM.refine] !== prev.paramBag[PARAM.refine];
+    s.photoId !== prev.photoId || [PARAM.method, PARAM.estimate, PARAM.refine].some((k) => s.paramBag[k] !== prev.paramBag[k]);
   stopWatching = [
     host.stores.useDevelopStore.subscribe((s, prev) => {
       if (s.photoId !== prev.photoId) c.sourceChanged();

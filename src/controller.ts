@@ -15,16 +15,17 @@
 // shares its original's, since they share a source. The simple depth is made
 // again whenever it is needed. An estimate from a file saved again is noted in
 // the photo's edit (PARAM.found), so core draws the grid preview it refused
-// while there was none.
+// while there was none. One made again on request is kept under a name of its
+// own, which the edit holds (PARAM.estimate), so Undo brings back the one before.
 
 import { autoBand, depthHistogram } from "./model";
 import { depthTexture, type DepthMap } from "./depth/map";
 import { WorkerEstimator, fitTo, simpleDepthFor, type DepthEstimator, type DepthMethod, type Pixels } from "./depth/estimator";
 import { MODEL, downloadModel, loadModel } from "./depth/model-file";
-import { DEPTH_DATA_KEY, decodeDepth, encodeDepth } from "./depth/photo-data";
+import { decodeDepth, depthName, encodeDepth, madeAgainKey } from "./depth/photo-data";
 import type { ModelStore } from "./depth/store";
 import { applyStrokes, readStrokes, shortHash, type DepthStroke } from "./depth/strokes";
-import { PARAM, START_AMOUNT, focalRangeDetail, methodOf, readParams } from "./params";
+import { PARAM, START_AMOUNT, estimateOf, focalRangeDetail, methodOf, readParams } from "./params";
 import { Problem } from "./problem";
 import type { CatalogPhoto, NetworkAPI, StageTextureData } from "./safelight";
 
@@ -70,8 +71,26 @@ export function sourceKeyOf(photo: PhotoRecord, contents?: string): string {
 const foundIn = (contents: string | undefined): number | undefined =>
   contents === undefined ? undefined : parseInt(shortHash(contents), 36) >>> 8;
 
-const signatureOf = (method: DepthMethod, sourceKey: string, strokes: readonly DepthStroke[]): string =>
-  `${method}|${sourceKey}|${JSON.stringify(strokes)}`;
+/** Which depth of a photo's is meant: how it is made, and which estimate. */
+interface DepthChoice {
+  method: DepthMethod;
+  /** The name of an estimate made again; null for the first, and the simple depth. */
+  estimate: string | null;
+}
+
+const choose = (method: DepthMethod, bag: Bag | null): DepthChoice => ({ method, estimate: method === "model" ? estimateOf(bag) : null });
+
+/** The depth the bag's photo draws with, or null before it has one. */
+function choiceOf(bag: Bag | null): DepthChoice | null {
+  const method = methodOf(bag);
+  return method && choose(method, bag);
+}
+
+const depthKey = ({ method, estimate }: DepthChoice, sourceKey: string): string =>
+  estimate === null ? `${method}|${sourceKey}` : `${method}|${sourceKey}|${estimate}`;
+
+const signatureOf = (choice: DepthChoice, sourceKey: string, strokes: readonly DepthStroke[]): string =>
+  `${depthKey(choice, sourceKey)}|${JSON.stringify(strokes)}`;
 
 const KEPT_IN_MEMORY = 6;
 
@@ -167,13 +186,13 @@ export class LensBlurController {
     while (this.bases.size > KEPT_IN_MEMORY) this.bases.delete(this.bases.keys().next().value as string);
   }
 
-  /** `photo`'s depth by `method`, before strokes: from memory, kept with the
+  /** `photo`'s depth as `choice` has it, before strokes: from memory, kept with the
    *  photo (or its original), or made now. The model's is made only for the
    *  open photo, from `pixels`; another photo without one has none. The open
    *  photo's simple depth waits for its pixels unless `rendered` allows a
    *  rendering of it (core's provider, which can't wait). */
-  private base(photo: PhotoRecord, method: DepthMethod, pixels: Pixels | null, rendered = false): Promise<DepthMap> {
-    const key = `${method}|${this.sourceKey(photo)}`;
+  private base(photo: PhotoRecord, choice: DepthChoice, pixels: Pixels | null, rendered = false): Promise<DepthMap> {
+    const key = depthKey(choice, this.sourceKey(photo));
     const held = this.bases.get(key);
     if (held) {
       this.remember(key, held);
@@ -181,10 +200,10 @@ export class LensBlurController {
     }
     // One begun without pixels gives up where one with them estimates, and only
     // the simple depth is ever made from a rendering.
-    const making = `${key}|${pixels !== null}|${rendered && method === "simple"}`;
+    const making = `${key}|${pixels !== null}|${rendered && choice.method === "simple"}`;
     const running = this.making.get(making);
     if (running) return running;
-    const made = this.make(photo, method, pixels, rendered);
+    const made = this.make(photo, choice, pixels, rendered);
     this.making.set(making, made);
     made.then(
       (map) => {
@@ -196,7 +215,7 @@ export class LensBlurController {
     return made;
   }
 
-  private async make(photo: PhotoRecord, method: DepthMethod, pixels: Pixels | null, rendered: boolean): Promise<DepthMap> {
+  private async make(photo: PhotoRecord, { method, estimate }: DepthChoice, pixels: Pixels | null, rendered: boolean): Promise<DepthMap> {
     const open = photo.id === this.host.openPhotoId();
     if (method === "simple") {
       if (open && !pixels && !rendered) throw new AwaitingPixels();
@@ -204,15 +223,25 @@ export class LensBlurController {
       if (!source) throw new Problem("Lens Blur couldn't read the photo to make its depth.");
       return simpleDepthFor(source);
     }
+    const kept = await this.keptEstimate(photo, estimate);
+    if (kept) return kept;
+    if (!pixels) throw open ? new AwaitingPixels() : new Problem(NO_DEPTH_YET);
+    return this.estimateFrom(pixels);
+  }
+
+  /** The estimate kept with `photo`, or its original, for the source it has now. */
+  private async keptEstimate(photo: PhotoRecord, estimate: string | null): Promise<DepthMap | null> {
     const sourceKey = this.sourceKey(photo);
     for (const id of photo.copyOf ? [photo.id, photo.copyOf] : [photo.id]) {
-      const kept = decodeDepth(await this.host.photoData(DEPTH_DATA_KEY, id).catch(() => null), sourceKey);
-      if (kept) {
-        if (id === photo.id) this.kept.add(`${photo.id}|${sourceKey}`);
-        return kept;
-      }
+      const kept = decodeDepth(await this.host.photoData(madeAgainKey(estimate), id).catch(() => null), sourceKey);
+      if (!kept) continue;
+      if (id === photo.id) this.kept.add(`${photo.id}|${depthKey({ method: "model", estimate }, sourceKey)}`);
+      return kept;
     }
-    if (!pixels) throw open ? new AwaitingPixels() : new Problem(NO_DEPTH_YET);
+    return null;
+  }
+
+  private async estimateFrom(pixels: Pixels): Promise<DepthMap> {
     if (!(await this.hasModel())) throw new Problem("Lens Blur's depth model isn't downloaded yet: choose Estimate depth in its panel.");
     this.estimator ??= this.makeEstimator(() => loadModel(this.store));
     return fitTo(await this.estimator.estimate(pixels), pixels);
@@ -225,14 +254,14 @@ export class LensBlurController {
     if (!photo) return null;
     const open = photoId === this.host.openPhotoId();
     const bag = open ? this.host.openBag() : await this.host.savedBag(photoId);
-    const method = methodOf(bag);
+    const choice = choiceOf(bag);
     // Paste and sync carry the blur's values but not the method: a blur with
     // no depth of this photo's own is refused, never drawn unblurred.
-    if (!method) {
+    if (!choice) {
       if (readParams(bag ?? {}).amount >= 0.5) throw new Problem(NO_DEPTH_YET);
       return null;
     }
-    const base = await (open ? this.openBase(photo, method, signal) : this.base(photo, method, null, true));
+    const base = await (open ? this.openBase(photo, choice, signal) : this.base(photo, choice, null, true));
     if (signal.aborted) return null;
     return depthTexture(applyStrokes(base, readStrokes(bag?.[PARAM.refine])));
   };
@@ -240,11 +269,11 @@ export class LensBlurController {
   /** The open photo's depth for a frame of core's, which waits for the photo's
    *  pixels where they are still to come, rather than be drawn without its blur,
    *  and is refused once another photo opens or Develop is left. */
-  private async openBase(photo: PhotoRecord, method: DepthMethod, signal: AbortSignal): Promise<DepthMap> {
+  private async openBase(photo: PhotoRecord, choice: DepthChoice, signal: AbortSignal): Promise<DepthMap> {
     for (;;) {
       const pixels = this.host.openPhotoId() === photo.id ? this.sourcePixels() : null;
       try {
-        return await this.base(this.host.photo(photo.id) ?? photo, method, pixels, true);
+        return await this.base(this.host.photo(photo.id) ?? photo, choice, pixels, true);
       } catch (e) {
         if (!(e instanceof AwaitingPixels) || signal.aborted) throw e;
       }
@@ -265,13 +294,13 @@ export class LensBlurController {
     if (!photo) return null;
     const open = photoId === this.host.openPhotoId();
     const bag = open ? this.host.openBag() : await this.host.savedBag(photoId);
-    const method = methodOf(bag);
-    if (!method) return null;
+    const choice = choiceOf(bag);
+    if (!choice) return null;
     const strokes = readStrokes(bag?.[PARAM.refine]);
     const shown = this.shown;
-    if (open && shown?.photoId === photoId && shown.sig === signatureOf(method, this.sourceKey(photo), strokes)) return shown.map;
+    if (open && shown?.photoId === photoId && shown.sig === signatureOf(choice, this.sourceKey(photo), strokes)) return shown.map;
     try {
-      return applyStrokes(await this.base(photo, method, open ? this.sourcePixels() : null), strokes);
+      return applyStrokes(await this.base(photo, choice, open ? this.sourcePixels() : null), strokes);
     } catch {
       return null;
     }
@@ -305,29 +334,30 @@ export class LensBlurController {
     const id = this.host.openPhotoId();
     const photo = id ? this.host.photo(id) : undefined;
     const bag = this.host.openBag();
-    const method = methodOf(bag);
+    const choice = choiceOf(bag);
     const sourceKey = photo ? this.sourceKey(photo) : null;
-    if (this.shown && (!method || this.shown.photoId !== id || this.shown.sourceKey !== sourceKey)) {
+    if (this.shown && (!choice || this.shown.photoId !== id || this.shown.sourceKey !== sourceKey)) {
       this.host.setTexture(this.shown.photoId, null);
       this.shown = null;
       this.changed();
     }
-    if (!photo || !method || sourceKey === null) return;
+    if (!photo || !choice || sourceKey === null) return;
     const strokes = readStrokes(bag[PARAM.refine]);
-    const sig = signatureOf(method, sourceKey, strokes);
+    const sig = signatureOf(choice, sourceKey, strokes);
     if (this.shown?.sig === sig) return;
-    const base = await this.base(photo, method, this.sourcePixels());
+    const base = await this.base(photo, choice, this.sourcePixels());
     if (this.host.openPhotoId() !== photo.id || this.sourceKey(this.host.photo(photo.id) ?? photo) !== sourceKey) return;
     const map = applyStrokes(base, strokes);
     this.host.setTexture(photo.id, { ...depthTexture(map), version: ++this.version });
     this.shown = { photoId: photo.id, sourceKey, sig, map };
-    if (method === "model" && !this.kept.has(`${photo.id}|${sourceKey}`)) {
-      this.host.putOpenPhotoData(DEPTH_DATA_KEY, encodeDepth(base, sourceKey));
-      this.kept.add(`${photo.id}|${sourceKey}`);
+    const kept = `${photo.id}|${depthKey(choice, sourceKey)}`;
+    if (choice.method === "model" && !this.kept.has(kept)) {
+      this.host.putOpenPhotoData(madeAgainKey(choice.estimate), encodeDepth(base, sourceKey));
+      this.kept.add(kept);
     }
     this.changed();
     const found = foundIn(this.host.contentsRevision(photo));
-    if (method === "model" && bag[PARAM.found] !== found) {
+    if (choice.method === "model" && bag[PARAM.found] !== found) {
       this.host.setBag({ [PARAM.found]: found });
       await this.host.commit("Lens Blur: depth found");
     }
@@ -355,7 +385,7 @@ export class LensBlurController {
     const photo = this.openPhoto();
     const pixels = this.sourcePixels();
     if (!pixels) throw new Problem("The photo is still loading: try again in a moment.");
-    const base = await this.base(photo, method, pixels);
+    const base = await this.base(photo, choose(method, this.host.openBag()), pixels);
     if (this.host.openPhotoId() !== photo.id) return;
     const bag = this.host.openBag();
     const patch: Record<string, unknown> = { [PARAM.method]: method };
@@ -367,6 +397,32 @@ export class LensBlurController {
     }
     this.host.setBag(patch);
     await this.host.commit("Lens Blur depth", detail);
+  }
+
+  /** Estimates the open photo's depth again from its own pixels, in place of
+   *  the one it has, as one undo step; the depth it had stays kept for Undo.
+   *  Nothing is written when the depth comes out the same, or when another
+   *  photo, or another file of this one, is there by the time it is made. */
+  async estimateAgain(): Promise<void> {
+    const photo = this.openPhoto();
+    const pixels = this.sourcePixels();
+    if (!pixels) throw new Problem("The photo is still loading: try again in a moment.");
+    const sourceKey = this.sourceKey(photo);
+    const made = await this.estimateFrom(pixels);
+    const name = depthName(made);
+    const stillThere = () => {
+      const now = this.host.photo(photo.id);
+      return this.host.openPhotoId() === photo.id && now !== undefined && this.sourceKey(now) === sourceKey;
+    };
+    if (!stillThere()) return;
+    const current = choose("model", this.host.openBag());
+    const had = this.bases.get(depthKey(current, sourceKey)) ?? (await this.keptEstimate(photo, current.estimate));
+    if (!stillThere() || (had && depthName(had) === name)) return;
+    this.remember(depthKey({ method: "model", estimate: name }, sourceKey), made);
+    this.host.setBag({ [PARAM.method]: "model", [PARAM.estimate]: name });
+    // Drawn before the step is stored, so the grid preview made of it has the new depth.
+    await this.syncOpen();
+    if (this.host.openPhotoId() === photo.id) await this.host.commit("Lens Blur depth", "Estimated again");
   }
 
   /** Writes the open photo's refine strokes; ends the undo step when

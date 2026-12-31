@@ -46,18 +46,29 @@ export async function checkModel(): Promise<void> {
 /** Estimates the open photo's depth by `method`, downloading the model first
  *  when it isn't kept yet (the person's click is their consent). From the
  *  Depth Range mask, `startBlur` false leaves the blur off. */
-export async function estimate(method: DepthMethod, opts: { startBlur?: boolean } = {}): Promise<void> {
+export function estimate(method: DepthMethod, opts: { startBlur?: boolean } = {}): Promise<void> {
+  return withModel(method === "model", () => controller().estimateOpen(method, opts));
+}
+
+/** Estimates the open photo's depth again, in place of the one it has. */
+export function estimateAgain(): Promise<void> {
+  return withModel(true, () => controller().estimateAgain());
+}
+
+/** Runs `make`, an estimate, once the model is there where it `needsModel`,
+ *  with the panel saying what goes on. */
+async function withModel(needsModel: boolean, make: () => Promise<void>): Promise<void> {
   const state = ui();
   if (state.getState().busy) return;
   state.setState({ error: null });
   try {
-    if (method === "model" && !(await controller().hasModel())) {
+    if (needsModel && !(await controller().hasModel())) {
       state.setState({ busy: "download" });
       await controller().downloadModel();
       state.setState({ hasModel: true });
     }
     state.setState({ busy: "estimate" });
-    await controller().estimateOpen(method, opts);
+    await make();
   } catch (e) {
     state.setState({ error: message(e) });
   } finally {

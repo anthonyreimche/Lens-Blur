@@ -54,6 +54,10 @@ Open a photo in Develop and find the **Lens Blur** panel.
   and the focal range is lit. It only changes the view, never the edit.
 - The menu beside it says how the depth was made, and switches between the
   estimate and the simple depth.
+- **↻**, beside Refine depth, estimates the photo's depth again, for when it
+  doesn't match the photo: Lens Blur before 1.3.3 could, in rare cases,
+  keep another photo's depth. Your settings and strokes stay, Undo brings the
+  old depth back, and nothing changes when the depth comes out the same.
 
 ### Depth Range masks
 

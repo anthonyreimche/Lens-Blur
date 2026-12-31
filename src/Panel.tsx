@@ -3,7 +3,7 @@
 // how much, the bokeh's shape and brightness, the focal range, and the depth
 // refined by hand where the estimate is wrong.
 
-import { estimate, runningController, setShowDepth, setTool } from "./actions";
+import { estimate, estimateAgain, runningController, setShowDepth, setTool } from "./actions";
 import type { LensBlurController } from "./controller";
 import { DepthStrip, HISTOGRAM_BINS } from "./DepthStrip";
 import { DEFAULTS, PARAM, RANGES, SHAPES, SHAPE_LABELS, focalRangeDetail, methodOf, readParams } from "./params";
@@ -30,6 +30,7 @@ const TIPS = {
   size: "The brush's size.",
   feather: "How softly the brush's edge fades.",
   strength: "How far one stroke moves the depth.",
+  again: "Estimate this photo's depth again, for when it doesn't match the photo. Your settings and painted corrections stay.",
   method: "How the depth was made: by the depth model, or the simple top-to-bottom depth.",
 };
 
@@ -170,16 +171,30 @@ export function LensBlurPanel() {
       <Section
         title={t("Refine depth")}
         right={
-          strokes.length > 0 ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              title={t(TIPS.clear)}
-              onClick={() => void controller.refine([], `${TITLE}: Clear refinements`)}
-            >
-              {t("Clear")}
-            </Button>
-          ) : null
+          <Row gap={2}>
+            {strokes.length > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                title={t(TIPS.clear)}
+                onClick={() => void controller.refine([], `${TITLE}: Clear refinements`)}
+              >
+                {t("Clear")}
+              </Button>
+            )}
+            {method === "model" && (
+              <Button
+                variant="ghost"
+                size="sm"
+                title={t(TIPS.again)}
+                aria-label={t("Estimate again")}
+                disabled={!!state.busy}
+                onClick={() => void estimateAgain()}
+              >
+                ↻
+              </Button>
+            )}
+          </Row>
         }
       >
         <Stack gap={6}>

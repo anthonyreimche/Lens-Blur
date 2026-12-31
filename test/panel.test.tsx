@@ -157,6 +157,18 @@ describe("with a depth", () => {
     expect(screen.getByLabelText("Depth").getAttribute("title")).toMatch(/How the depth was made/);
   });
 
+  it("offers to estimate the depth again beside an estimated depth, explained on hover", async () => {
+    const rig = start({ ...WITH_DEPTH, [PARAM.method]: "model" });
+    show(rig);
+    const again = screen.getByLabelText("Estimate again");
+    expect(again.getAttribute("title")).toMatch(/doesn't match the photo/);
+    act(() => ui().setState({ busy: "estimate" }));
+    expect((screen.getByLabelText("Estimate again") as HTMLButtonElement).disabled).toBe(true);
+    act(() => ui().setState({ busy: null }));
+    act(() => rig.setParams({ [PARAM.method]: "simple" }));
+    expect(screen.queryByLabelText("Estimate again")).toBeNull();
+  });
+
   it("puts the depth view's tooltip on its toggle", () => {
     const rig = start(WITH_DEPTH);
     show(rig);

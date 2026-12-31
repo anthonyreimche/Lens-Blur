@@ -22,6 +22,10 @@ export const REFINE_KEY = "refine";
  *  draws an edited photo's grid preview again when a computed value changes. */
 export const FOUND_KEY = "found";
 
+/** Which of the depths estimated again (photo-data.ts) the photo draws with, by
+ *  name, so Undo names the one before; absent for the first estimate. */
+export const ESTIMATE_KEY = "estimate";
+
 export const qualified = (key: string): string => `${STAGE_ID}.${key}`;
 
 export const PARAM = {
@@ -34,6 +38,7 @@ export const PARAM = {
   method: qualified(METHOD_KEY),
   refine: qualified(REFINE_KEY),
   found: qualified(FOUND_KEY),
+  estimate: qualified(ESTIMATE_KEY),
 } as const;
 
 /** Bokeh shapes, by the int the shader takes. */
@@ -92,6 +97,14 @@ export function readParams(bag: Readonly<Record<string, unknown>>): Params {
     shape: Math.min(SHAPES.length - 1, Math.max(0, Math.round(num(bag[PARAM.shape], DEFAULTS.shape)))),
     boost: Math.min(100, Math.max(0, num(bag[PARAM.boost], DEFAULTS.boost))),
   };
+}
+
+const ESTIMATE_NAME = /^[a-z0-9]{1,16}$/;
+
+/** The name of the depth estimated again the bag's photo draws with, or null for its first. */
+export function estimateOf(bag: Readonly<Record<string, unknown> | null | undefined>): string | null {
+  const v = bag?.[PARAM.estimate];
+  return typeof v === "string" && ESTIMATE_NAME.test(v) ? v : null;
 }
 
 /** How the bag's photo has its depth made, or null before it has one. */

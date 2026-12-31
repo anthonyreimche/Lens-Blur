@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { LensBlurController, sourceKeyOf, type ControllerHost, type PhotoRecord } from "../src/controller";
 import type { DepthEstimator, Pixels } from "../src/depth/estimator";
 import { MODEL, downloadModel, loadModel, sha256Hex } from "../src/depth/model-file";
-import { DEPTH_DATA_KEY, decodeDepth, encodeDepth } from "../src/depth/photo-data";
+import { DEPTH_DATA_KEY, decodeDepth, encodeDepth, madeAgainKey } from "../src/depth/photo-data";
 import type { ModelStore } from "../src/depth/store";
 import type { DepthStroke } from "../src/depth/strokes";
 import { PARAM, START_AMOUNT } from "../src/params";
@@ -74,10 +74,10 @@ function rig(opts: RigOptions = {}) {
     sourcePixels: () => source,
     renderPixels: vi.fn(async () => ({ data: new Uint8ClampedArray(32 * 24 * 4), width: 32, height: 24 })),
     savedBag: async (id) => opts.saved?.[id] ?? null,
-    photoData: async (key, id) => (key === DEPTH_DATA_KEY ? (data[id] ?? null) : null),
+    photoData: async (key, id) => data[key === DEPTH_DATA_KEY ? id : `${id}/${key}`] ?? null,
     putOpenPhotoData: (key, bytes) => {
       log.push(`keep ${open?.slice(0, 2)}`);
-      if (open && key === DEPTH_DATA_KEY) data[open] = bytes;
+      if (open) data[key === DEPTH_DATA_KEY ? open : `${open}/${key}`] = bytes;
     },
     setTexture: (id, tex) => {
       if (tex) textures.set(id, tex);
@@ -148,6 +148,99 @@ describe("estimating the open photo's depth", () => {
   it("asks for the model before it estimates with it", async () => {
     const r = rig();
     await expect(r.controller.estimateOpen("model")).rejects.toThrow(/isn't downloaded/);
+  });
+});
+
+// Lens Blur before 1.3.3 could keep another photo's depth with a photo.
+describe("estimating the open photo's depth again", () => {
+  const WRONG = { width: 64, height: 48, data: new Float32Array(64 * 48).fill(0.9) };
+  async function wrong(estimate: RigOptions["estimate"] = async () => FLAT(0.2)) {
+    const r = rig({ model: true, data: { [A.id]: encodeDepth(WRONG, sourceKeyOf(A)) }, estimate });
+    r.setBag(A.id, { [PARAM.method]: "model", [PARAM.amount]: 30, [PARAM.near]: 0.8 });
+    await r.controller.syncOpen();
+    return r;
+  }
+  const drawn = (r: Awaited<ReturnType<typeof wrong>>) => (centre(r.textures.get(A.id)!) - 0.5) * 2;
+
+  it("replaces a depth kept from another photo, as one step that changes nothing else", async () => {
+    const r = await wrong();
+    expect(drawn(r)).toBeCloseTo(0.9, 3);
+    await r.controller.estimateAgain();
+    expect(r.estimates).toHaveLength(1);
+    expect(drawn(r)).toBeCloseTo(0.2, 3);
+    expect(r.log.filter((l) => l.startsWith("commit"))).toEqual(["commit 0b Lens Blur depth | Estimated again"]);
+    expect(r.bag()).toEqual({ [PARAM.method]: "model", [PARAM.amount]: 30, [PARAM.near]: 0.8, [PARAM.estimate]: expect.any(String) });
+  });
+
+  it("brings the old depth back on undo and the new one on redo, after a restart too", async () => {
+    const r = await wrong();
+    const before = { ...r.bag() };
+    await r.controller.estimateAgain();
+    const after = { ...r.bag() };
+    r.setBag(A.id, { [PARAM.estimate]: undefined });
+    await r.controller.syncOpen();
+    expect(drawn(r)).toBeCloseTo(0.9, 3);
+    r.setBag(A.id, after);
+    await r.controller.syncOpen();
+    expect(drawn(r)).toBeCloseTo(0.2, 3);
+    expect(r.estimates).toHaveLength(1);
+
+    const restarted = rig({ data: r.data, saved: { [A.id]: after, [COPY.id]: after } });
+    restarted.open(B.id);
+    const kept = await restarted.controller.provide(A.id, signal());
+    expect((centre(kept!) - 0.5) * 2).toBeCloseTo(0.2, 3);
+    expect(await restarted.controller.provide(COPY.id, signal())).toEqual(kept);
+    const undone = rig({ data: r.data, saved: { [A.id]: before } });
+    undone.open(B.id);
+    expect((centre((await undone.controller.provide(A.id, signal()))!) - 0.5) * 2).toBeCloseTo(0.9, 3);
+  });
+
+  it("keeps the painted corrections over the new depth", async () => {
+    const r = await wrong();
+    r.setBag(A.id, { [PARAM.refine]: [STROKE] });
+    await r.controller.estimateAgain();
+    expect(r.bag()[PARAM.refine]).toEqual([STROKE]);
+    expect(drawn(r)).toBeGreaterThan(0.21);
+  });
+
+  it("writes and keeps nothing when the depth comes out the same", async () => {
+    const r = await wrong();
+    await r.controller.estimateAgain();
+    const { log, data } = r;
+    const [steps, kept] = [log.length, Object.keys(data).length];
+    await r.controller.estimateAgain();
+    expect(r.estimates).toHaveLength(2);
+    expect(log).toHaveLength(steps);
+    expect(Object.keys(data)).toHaveLength(kept);
+    const right = await wrong(async () => WRONG);
+    await right.controller.estimateAgain();
+    expect(right.log).toEqual([]);
+  });
+
+  it("writes nothing when another photo is open by the time it is made", async () => {
+    let finish!: () => void;
+    const r = await wrong(() => new Promise((resolve) => (finish = () => resolve(FLAT(0.2)))));
+    const running = r.controller.estimateAgain();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    r.open(B.id);
+    finish();
+    await running;
+    expect(r.log).toEqual([]);
+    expect(Object.keys(r.data)).toEqual([A.id]);
+  });
+
+  it("is made anew for a photo saved again since, and never read from a name that isn't one", async () => {
+    const r = await wrong();
+    await r.controller.estimateAgain();
+    r.save(A.id, "abc.1");
+    r.controller.sourceChanged();
+    r.arrive();
+    await r.controller.syncOpen();
+    expect(r.estimates).toHaveLength(2);
+    r.setBag(A.id, { [PARAM.estimate]: "../x" });
+    expect(madeAgainKey("1abc")).toBe("depth-model-1abc");
+    await r.controller.syncOpen();
+    expect(Object.keys(r.data).some((k) => k.includes(".."))).toBe(false);
   });
 });
 

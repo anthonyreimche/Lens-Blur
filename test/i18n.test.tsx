@@ -96,6 +96,13 @@ function shownKeys(): Set<string> {
     deactivate();
     for (const key of rig.asked) keys.add(key);
   }
+  const estimated = fakeApi({ ...WITH_DEPTH, [PARAM.method]: "model" });
+  activate(estimated.api);
+  const Estimated = panelOf(estimated);
+  render(<Estimated />);
+  cleanup();
+  deactivate();
+  for (const key of estimated.asked) keys.add(key);
   return keys;
 }
 
