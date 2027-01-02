@@ -23,6 +23,8 @@ Open a photo in Develop and find the **Lens Blur** panel.
    box to keep everything in it sharp.
 3. Set the **Blur amount**, the **Bokeh** shape and **Boost**.
 
+![Estimate depth turns the temple behind a stone lion soft, and a higher Blur amount softens it further while the lion's head stays sharp.](media/clip-depth.webp)
+
 ### The controls
 
 - **Blur amount** (0 to 100): the largest blur, reached by what lies far
